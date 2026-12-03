@@ -1418,16 +1418,22 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSS
         guard let folder = itemFolder, let window else {
             return Prompt.show("Open a folder first", message: "New items are added to the open project folder.")
         }
-        let namespace = ProjectTemplates.identifier(for: workspaceURL?.lastPathComponent ?? folder.lastPathComponent)
-        AddItemSheet(folder: folder, preferredExtension: current?.url?.pathExtension) { [weak self] template, name in
-            let url = folder.appendingPathComponent(name)
-            guard !FileManager.default.fileExists(atPath: url.path) else {
-                return Prompt.show("“\(name)” already exists", message: "Choose a different name.")
+        let root = workspaceURL ?? folder
+        let relative = folder.path.hasPrefix(root.path + "/") ? String(folder.path.dropFirst(root.path.count + 1)) : ""
+        let namespace = ItemTemplates.namespace(root: ProjectTemplates.identifier(for: root.lastPathComponent), relativeFolder: relative)
+        let projectFiles = (try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? []
+        let groups = ItemTemplates.preferredGroups(projectFiles: projectFiles, openFileExtension: current?.url?.pathExtension)
+        AddItemSheet(folder: folder, firstGroups: groups) { [weak self] template, name in
+            let files = ItemTemplates.files(of: template, fileName: name, namespace: namespace)
+            if let existing = files.first(where: { FileManager.default.fileExists(atPath: folder.appendingPathComponent($0.name).path) }) {
+                return Prompt.show("“\(existing.name)” already exists", message: "Choose a different name.")
             }
             do {
-                try ItemTemplates.contents(of: template, fileName: name, namespace: namespace).write(to: url, atomically: true, encoding: .utf8)
+                for file in files {
+                    try file.contents.write(to: folder.appendingPathComponent(file.name), atomically: true, encoding: .utf8)
+                }
                 self?.explorer.reload()
-                self?.open(url)
+                self?.open(folder.appendingPathComponent(name))
             } catch {
                 Prompt.show("Couldn't create “\(name)”", message: error.localizedDescription)
             }

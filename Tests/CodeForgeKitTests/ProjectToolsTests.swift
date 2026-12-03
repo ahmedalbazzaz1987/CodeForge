@@ -27,6 +27,37 @@ final class ProjectToolsTests: XCTestCase {
         XCTAssertNil(BuildSystem.testCommand(in: try folder(["main.py": ""])))
     }
 
+    func testItemTemplatesFollowTheTypedNameAndTheProject() {
+        let vbClass = ItemTemplates.all.first { $0.group == "VB.NET" && $0.name == "Class" }!
+        // "Shop.cs" typed with the VB class selected makes a C# class.
+        let chosen = ItemTemplates.matching(vbClass, fileName: "Shop.cs")
+        XCTAssertEqual(chosen.group, "C#")
+        XCTAssertEqual(chosen.name, "Class")
+        XCTAssertEqual(ItemTemplates.matching(vbClass, fileName: "Shop.vb").group, "VB.NET")
+        XCTAssertEqual(ItemTemplates.matching(vbClass, fileName: "notes.md").name, "Markdown File")
+        XCTAssertEqual(ItemTemplates.matching(vbClass, fileName: "data.xyz").group, "VB.NET")
+
+        let groups = ItemTemplates.preferredGroups(projectFiles: ["Shop.csproj", "Program.cs"], openFileExtension: "cshtml")
+        XCTAssertEqual(groups, ["ASP.NET", "C#"])
+        XCTAssertEqual(ItemTemplates.ordered(firstGroups: groups).first?.name, "Razor Page")
+        XCTAssertEqual(ItemTemplates.ordered(firstGroups: ["VB.NET"]).first?.group, "VB.NET")
+        XCTAssertEqual(ItemTemplates.ordered(firstGroups: []).count, ItemTemplates.all.count)
+
+        XCTAssertEqual(ItemTemplates.namespace(root: "Shop", relativeFolder: "Pages/Admin Area"), "Shop.Pages.AdminArea")
+        XCTAssertEqual(ItemTemplates.namespace(root: "Shop", relativeFolder: ""), "Shop")
+    }
+
+    func testRazorPageComesWithItsPageModel() {
+        let page = ItemTemplates.all.first { $0.name == "Razor Page" }!
+        let files = ItemTemplates.files(of: page, fileName: "Product.cshtml", namespace: "Shop.Pages")
+        XCTAssertEqual(files.map(\.name), ["Product.cshtml", "Product.cshtml.cs"])
+        XCTAssertTrue(files[0].contents.hasPrefix("@page\n@model ProductModel"))
+        XCTAssertTrue(files[1].contents.contains("namespace Shop.Pages;"))
+        XCTAssertTrue(files[1].contents.contains("public class ProductModel : PageModel"))
+        let partial = ItemTemplates.all.first { $0.name == "Razor View (partial)" }!
+        XCTAssertEqual(ItemTemplates.files(of: partial, fileName: "_Card.cshtml", namespace: "Shop.Pages").count, 1)
+    }
+
     func testItemTemplates() {
         let vbClass = ItemTemplates.all.first { $0.group == "VB.NET" && $0.name == "Class" }!
         XCTAssertEqual(ItemTemplates.fileName("Customer", for: vbClass), "Customer.vb")

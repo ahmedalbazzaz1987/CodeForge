@@ -6,8 +6,11 @@ public struct ItemTemplate: Sendable {
     public let group: String
     public let fileExtension: String
     public let defaultName: String
-    /// File contents. `{{name}}` is the file name without its extension, `{{namespace}}` the project's root namespace.
+    /// File contents. `{{name}}` is the file name without its extension, `{{namespace}}` the namespace of its folder.
     public let contents: String
+    /// A second file made next to it, like a Razor Page's .cshtml.cs: the suffix after the name, and its contents.
+    public var companionSuffix: String? = nil
+    public var companionContents: String = ""
 }
 
 public enum ItemTemplates {
@@ -16,8 +19,15 @@ public enum ItemTemplates {
                      contents: "namespace {{namespace}};\n\npublic class {{name}}\n{\n}\n"),
         ItemTemplate(name: "Interface", group: "C#", fileExtension: "cs", defaultName: "IInterface1",
                      contents: "namespace {{namespace}};\n\npublic interface {{name}}\n{\n}\n"),
+        ItemTemplate(name: "Record", group: "C#", fileExtension: "cs", defaultName: "Record1",
+                     contents: "namespace {{namespace}};\n\npublic record {{name}}();\n"),
+        // Like Visual Studio: the page and its PageModel class in Page1.cshtml.cs.
         ItemTemplate(name: "Razor Page", group: "ASP.NET", fileExtension: "cshtml", defaultName: "Page1",
-                     contents: "@page\n\n<h1>{{name}}</h1>\n"),
+                     contents: "@page\n@model {{name}}Model\n@{\n    ViewData[\"Title\"] = \"{{name}}\";\n}\n\n<h1>{{name}}</h1>\n",
+                     companionSuffix: ".cshtml.cs",
+                     companionContents: "using Microsoft.AspNetCore.Mvc;\nusing Microsoft.AspNetCore.Mvc.RazorPages;\n\nnamespace {{namespace}};\n\npublic class {{name}}Model : PageModel\n{\n    public void OnGet()\n    {\n    }\n}\n"),
+        ItemTemplate(name: "Razor View (partial)", group: "ASP.NET", fileExtension: "cshtml", defaultName: "_Partial1",
+                     contents: "@* {{name}}: shown inside other pages with <partial name=\"{{name}}\" /> *@\n<div>\n</div>\n"),
         ItemTemplate(name: "Razor Component", group: "ASP.NET", fileExtension: "razor", defaultName: "Component1",
                      contents: "<h3>{{name}}</h3>\n\n@code {\n}\n"),
         ItemTemplate(name: "Class", group: "VB.NET", fileExtension: "vb", defaultName: "Class1",
@@ -48,8 +58,58 @@ public enum ItemTemplates {
     }
 
     public static func contents(of template: ItemTemplate, fileName: String, namespace: String) -> String {
-        template.contents
-            .replacingOccurrences(of: "{{name}}", with: (fileName as NSString).deletingPathExtension)
+        fill(template.contents, fileName: fileName, namespace: namespace)
+    }
+
+    private static func fill(_ text: String, fileName: String, namespace: String) -> String {
+        text.replacingOccurrences(of: "{{name}}", with: (fileName as NSString).deletingPathExtension)
             .replacingOccurrences(of: "{{namespace}}", with: namespace)
+    }
+
+    /// The files to write: the item, and its companion if the template has one.
+    public static func files(of template: ItemTemplate, fileName: String, namespace: String) -> [(name: String, contents: String)] {
+        var files = [(name: fileName, contents: contents(of: template, fileName: fileName, namespace: namespace))]
+        if let suffix = template.companionSuffix {
+            files.append((name: (fileName as NSString).deletingPathExtension + suffix,
+                          contents: fill(template.companionContents, fileName: fileName, namespace: namespace)))
+        }
+        return files
+    }
+
+    /// The template that fits the name that was typed: "Shop.cs" with "Class (.vb)" selected is a C# class, not a VB one.
+    /// The same template name in the typed extension first, then any template for that extension.
+    public static func matching(_ template: ItemTemplate, fileName: String) -> ItemTemplate {
+        let typed = (fileName as NSString).pathExtension.lowercased()
+        guard !typed.isEmpty, typed != template.fileExtension else { return template }
+        return all.first { $0.fileExtension == typed && $0.name == template.name }
+            ?? all.first { $0.fileExtension == typed }
+            ?? template
+    }
+
+    /// The templates with the given groups first (the project's language, then the open file's), the rest in order.
+    public static func ordered(firstGroups: [String]) -> [ItemTemplate] {
+        let rank = { (template: ItemTemplate) in firstGroups.firstIndex(of: template.group) ?? firstGroups.count }
+        return all.enumerated().sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }.map(\.element)
+    }
+
+    /// The groups to list first for a project: its language from the project file, and ASP.NET for a web project.
+    public static func preferredGroups(projectFiles: [String], openFileExtension: String?) -> [String] {
+        var groups: [String] = []
+        switch openFileExtension?.lowercased() {
+        case "cshtml", "razor": groups.append("ASP.NET")
+        case "vb": groups.append("VB.NET")
+        case "cs": groups.append("C#")
+        default: break
+        }
+        if projectFiles.contains(where: { $0.lowercased().hasSuffix(".vbproj") }) { groups.append("VB.NET") }
+        if projectFiles.contains(where: { $0.lowercased().hasSuffix(".csproj") }) { groups += ["C#", "ASP.NET"] }
+        var seen = Set<String>()
+        return groups.filter { seen.insert($0).inserted }
+    }
+
+    /// The namespace for a new file, like Visual Studio: the project's root namespace plus its folders (Pages → Shop.Pages).
+    public static func namespace(root: String, relativeFolder: String) -> String {
+        let parts = relativeFolder.split(separator: "/").map { ProjectTemplates.identifier(for: String($0)) }
+        return ([root] + parts).joined(separator: ".")
     }
 }

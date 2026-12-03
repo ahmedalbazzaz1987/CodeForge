@@ -46,7 +46,11 @@ enum Theme {
     }
 
     static func editorFont(size: CGFloat) -> NSFont {
-        NSFont.monospacedSystemFont(ofSize: size, weight: .regular)
+        let mono = NSFont.monospacedSystemFont(ofSize: size, weight: .regular)
+        // A monospaced font squeezes each Arabic letter into a fixed cell, so words look broken apart: Arabic letters come
+        // from Geeza Pro instead, which joins them as Arabic is written. Latin text keeps its fixed width.
+        let arabic = NSFontDescriptor(name: "Geeza Pro", size: size)
+        return NSFont(descriptor: mono.fontDescriptor.addingAttributes([.cascadeList: [arabic]]), size: size) ?? mono
     }
 
     private static func themed(_ key: KeyPath<ColorTheme, Int>) -> NSColor {

@@ -9,10 +9,14 @@ final class AddItemSheet: NSObject, NSTableViewDataSource, NSTableViewDelegate {
     private let folderLabel = NSTextField(labelWithString: "")
     private let onCreate: (ItemTemplate, String) -> Void
     private static var current: AddItemSheet?
+    /// The templates, the project's own languages first so they are at the top of the list.
+    private let templates: [ItemTemplate]
 
-    /// `preferredExtension` picks the first template of the same kind (a VB.NET project starts on "Class (.vb)").
-    init(folder: URL, preferredExtension: String? = nil, onCreate: @escaping (ItemTemplate, String) -> Void) {
+    /// `firstGroups` come first and the first of them is selected (a VB.NET project starts on "Class (.vb)", a Razor
+    /// page on "Razor Page").
+    init(folder: URL, firstGroups: [String] = [], onCreate: @escaping (ItemTemplate, String) -> Void) {
         self.onCreate = onCreate
+        templates = ItemTemplates.ordered(firstGroups: firstGroups)
         super.init()
         let title = NSTextField(labelWithString: "Add New Item")
         title.font = .systemFont(ofSize: 18)
@@ -60,9 +64,8 @@ final class AddItemSheet: NSObject, NSTableViewDataSource, NSTableViewDelegate {
             folderLabel.widthAnchor.constraint(lessThanOrEqualTo: scroll.widthAnchor),
         ])
         window.contentView = content
-        let preferred = ItemTemplates.all.firstIndex { $0.fileExtension == preferredExtension?.lowercased() } ?? 0
-        table.selectRowIndexes([preferred], byExtendingSelection: false)
-        table.scrollRowToVisible(preferred)
+        table.selectRowIndexes([0], byExtendingSelection: false)
+        table.scrollRowToVisible(0)
         updateName()
     }
 
@@ -72,10 +75,10 @@ final class AddItemSheet: NSObject, NSTableViewDataSource, NSTableViewDelegate {
         window.makeFirstResponder(nameField)
     }
 
-    func numberOfRows(in tableView: NSTableView) -> Int { ItemTemplates.all.count }
+    func numberOfRows(in tableView: NSTableView) -> Int { templates.count }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
-        let template = ItemTemplates.all[row]
+        let template = templates[row]
         if tableColumn?.identifier.rawValue == "group" {
             let label = NSTextField(labelWithString: template.group)
             label.textColor = .secondaryLabelColor
@@ -94,8 +97,8 @@ final class AddItemSheet: NSObject, NSTableViewDataSource, NSTableViewDelegate {
     /// Suggests "Class1.vb" etc. while the name hasn't been edited.
     private var suggested = ""
     private func updateName() {
-        guard ItemTemplates.all.indices.contains(table.selectedRow) else { return }
-        let template = ItemTemplates.all[table.selectedRow]
+        guard templates.indices.contains(table.selectedRow) else { return }
+        let template = templates[table.selectedRow]
         if nameField.stringValue.isEmpty || nameField.stringValue == suggested {
             suggested = template.defaultName + "." + template.fileExtension
             nameField.stringValue = suggested
@@ -105,12 +108,13 @@ final class AddItemSheet: NSObject, NSTableViewDataSource, NSTableViewDelegate {
     @objc private func cancel() { window.sheetParent?.endSheet(window) }
 
     @objc private func add() {
-        guard ItemTemplates.all.indices.contains(table.selectedRow) else { return NSSound.beep() }
-        let template = ItemTemplates.all[table.selectedRow]
+        guard templates.indices.contains(table.selectedRow) else { return NSSound.beep() }
+        let template = templates[table.selectedRow]
         let name = ItemTemplates.fileName(nameField.stringValue, for: template)
         guard !name.contains("/") else { return NSSound.beep() }
         window.sheetParent?.endSheet(window)
-        onCreate(template, name)
+        // The extension typed wins: "Shop.cs" is a C# file whichever row is selected.
+        onCreate(ItemTemplates.matching(template, fileName: name), name)
     }
 }
 

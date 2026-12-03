@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.14.2
+
+Fixes found by building a whole ASP.NET Core shopping site in Kryndev:
+
+- Arabic text in the editor is joined as Arabic is written: the monospaced font squeezed each letter into its own cell,
+  so Arabic letters now come from Geeza Pro.
+- Add New Item lists the project's own templates first (C# and ASP.NET in a C# web project, VB.NET in a VB project);
+  the C# class was hidden above the list's first visible row.
+- Add New Item makes the file the name says: "Shop.cs" is a C# class even when "Class (.vb)" is selected.
+- A new Razor Page comes with its PageModel class in Page1.cshtml.cs, like Visual Studio; new templates for a C# record
+  and a Razor partial view.
+- New C# files get their folder's namespace (Shop.Pages for a file in Pages), like Visual Studio.
+
 ## 0.14.1
 
 - The Error List shows the plain-language explanation of the selected error (it was measured as zero lines high).
