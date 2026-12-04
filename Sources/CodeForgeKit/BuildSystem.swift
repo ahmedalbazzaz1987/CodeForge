@@ -80,6 +80,19 @@ public enum BuildSystem {
         return nil
     }
 
+    /// The address a web server says it listens on (ASP.NET's "Now listening on: http://…", Laravel's "Server running on
+    /// [http://…]"), with a wildcard host made one a browser can open.
+    public static func listeningAddress(_ output: String) -> String? {
+        let patterns = [#"Now listening on: (https?://\S+)"#, #"Server running on \[(https?://[^\s\]]+)\]"#]
+        for pattern in patterns {
+            guard let regex = try? NSRegularExpression(pattern: pattern),
+                  let match = regex.firstMatch(in: output, range: NSRange(output.startIndex..., in: output)),
+                  let range = Range(match.range(at: 1), in: output) else { continue }
+            return String(output[range]).replacingOccurrences(of: "[::]", with: "localhost").replacingOccurrences(of: "0.0.0.0", with: "localhost")
+        }
+        return nil
+    }
+
     /// The program a Makefile builds by default: its first target, or the first prerequisite of `all`. Nil when that
     /// isn't a plain file name (a variable, a pattern, an object file or a phony target like `clean`).
     public static func makeProgram(_ makefile: String) -> String? {
@@ -206,6 +219,11 @@ public enum BuildSystem {
             return BuildPlan(name: "Make", build: "make", clean: "make clean",
                              program: program.map { folder.appendingPathComponent($0).path }, folder: path,
                              run: run, languages: ["c", "cpp", "objc", "makefile"])
+        }
+        // Laravel (it has a package.json too, for its front-end assets): Start serves the site, as Visual Studio runs a web project.
+        if names.contains("artisan") && names.contains("composer.json") {
+            return BuildPlan(name: "Laravel", build: "composer install", folder: path, run: "php artisan serve",
+                             languages: ["php", "html", "css", "javascript"])
         }
         if names.contains("package.json") {
             let manifest = read("package.json")

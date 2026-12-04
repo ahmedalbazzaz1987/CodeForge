@@ -159,9 +159,11 @@ public enum ExtractMethod {
     public static func mask(_ text: String, language: Language) -> String {
         let ns = NSMutableString(string: text)
         for token in Tokenizer(language: language).tokens(in: text) where token.kind == .string || token.kind == .comment {
-            let original = ns.substring(with: token.range)
-            let blank = String(original.map { $0 == "\n" ? "\n" : " " })
-            ns.replaceCharacters(in: token.range, with: blank)
+            guard NSMaxRange(token.range) <= ns.length else { continue }
+            // One space per UTF-16 unit, so later ranges still line up: an emoji or a \r\n is one Character but two units,
+            // and blanking per Character shortened the text until a later range ran past its end (a crash).
+            let units = ns.substring(with: token.range).utf16.map { $0 == 10 || $0 == 13 ? $0 : 32 }
+            ns.replaceCharacters(in: token.range, with: String(utf16CodeUnits: units, count: units.count))
         }
         return ns as String
     }

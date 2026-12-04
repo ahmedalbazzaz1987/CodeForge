@@ -38,6 +38,16 @@ final class FindInFilesTests: XCTestCase {
 }
 
 final class ExtractMethodTests: XCTestCase {
+    /// Indexing Laravel crashed Kryndev: emoji and CRLF inside strings shortened the masked text.
+    func testMaskKeepsTheLengthWithEmojiAndWindowsLineEnds() {
+        let text = "<?php\r\n$a = \"🙂 ok\";\r\n/* note 🚀\r\n end */\r\n$b = 'é\r\n' . \"x\";\r\nfunction f() {}\r\n"
+        let masked = ExtractMethod.mask(text, language: Languages.forFile(named: "a.php"))
+        XCTAssertEqual((masked as NSString).length, (text as NSString).length)
+        XCTAssertTrue(masked.contains("function f()"))
+        XCTAssertFalse(masked.contains("ok"))
+        _ = SymbolParser.symbols(in: text, languageId: "php", url: URL(fileURLWithPath: "/a.php"))
+    }
+
     private func extract(_ text: String, lines: ClosedRange<Int>, language: String) -> Result<ExtractMethod.Result, ExtractMethod.Failure> {
         let starts = TextLines(text).lineStarts
         let start = starts[lines.lowerBound - 1]

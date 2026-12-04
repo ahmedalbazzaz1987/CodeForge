@@ -1231,9 +1231,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSS
 
     /// ASP.NET (and other web servers) print the address they listen on; open it once, like Visual Studio does.
     private func openBrowserIfServerStarted(_ text: String) {
-        guard !openedBrowserForRun, let range = text.range(of: #"Now listening on: (http://[^\s]+)"#, options: .regularExpression) else { return }
-        let address = text[range].replacingOccurrences(of: "Now listening on: ", with: "")
-        guard let url = URL(string: address.replacingOccurrences(of: "[::]", with: "localhost").replacingOccurrences(of: "0.0.0.0", with: "localhost")) else { return }
+        guard !openedBrowserForRun, let address = BuildSystem.listeningAddress(text), let url = URL(string: address) else { return }
         openedBrowserForRun = true
         console.append("Opening \(url.absoluteString) in your browser…\n", .info)
         #if DEBUG

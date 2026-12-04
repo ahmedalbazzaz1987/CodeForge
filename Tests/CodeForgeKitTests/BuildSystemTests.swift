@@ -54,6 +54,16 @@ final class BuildSystemTests: XCTestCase {
         XCTAssertEqual(plan?.build, "javac -d '/out/Main' '/p/Main.java'")
     }
 
+    /// Start in a Laravel project serves the site and opens it, instead of running a routes file with php.
+    func testLaravelServesTheSite() throws {
+        let f = try folder(["artisan": "", "composer.json": "{}", "package.json": #"{"scripts": {"build": "vite build"}}"#])
+        XCTAssertEqual(BuildSystem.detect(in: f)?.run, "php artisan serve")
+        XCTAssertEqual(BuildSystem.detect(in: f)?.build, "composer install")
+        XCTAssertEqual(BuildSystem.listeningAddress("   INFO  Server running on [http://127.0.0.1:8000]."), "http://127.0.0.1:8000")
+        XCTAssertEqual(BuildSystem.listeningAddress("Now listening on: http://[::]:5080"), "http://localhost:5080")
+        XCTAssertNil(BuildSystem.listeningAddress("Building..."))
+    }
+
     func testSingleFileC() {
         let plan = BuildSystem.singleFile(URL(fileURLWithPath: "/p/main.c"), languageId: "c", outputDirectory: URL(fileURLWithPath: "/out"))
         XCTAssertEqual(plan?.build, "clang -std=c17 -g -O0 -Wall '/p/main.c' -o '/out/main'")
