@@ -335,6 +335,8 @@ final class DatabaseTests: XCTestCase {
         XCTAssertEqual(sqlcmd.rows, [["1", "Bo"]])
         XCTAssertEqual(DatabaseClient.topRowsQuery(.sqlserver, table: "dbo.Users"), "SELECT TOP 200 * FROM [dbo].[Users]")
         XCTAssertEqual(DatabaseClient.topRowsQuery(.mysql, table: "users", count: 5), "SELECT * FROM `users` LIMIT 5")
+        let mysql = DatabaseClient.command(for: DataConnection(name: "x", kind: .mysql, location: "localhost", port: "", database: "shop", user: "root"), sql: "SELECT 1")!
+        XCTAssertTrue(mysql.arguments.contains("--default-character-set=utf8mb4"), "Arabic and emoji came back as ???? without it")
         let command = DatabaseClient.command(for: DataConnection(name: "x", kind: .postgres, location: "localhost", port: "5432", database: "shop", user: "me"), sql: "SELECT 1")!
         XCTAssertEqual(command.executable, "psql")
         XCTAssertEqual(command.arguments, ["-X", "--csv", "-v", "ON_ERROR_STOP=1", "-h", "localhost", "-p", "5432", "-U", "me", "-d", "shop", "-c", "SELECT 1"])

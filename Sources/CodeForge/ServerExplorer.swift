@@ -41,7 +41,10 @@ final class QueryResultsView: NSView, NSTableViewDataSource, NSTableViewDelegate
     required init?(coder: NSCoder) { fatalError("not used") }
 
     func show(_ result: QueryResult, title: String) {
-        self.result = result
+        // Empty the table before changing its columns: adding a column redraws the rows already shown, and with the
+        // new result in place a query returning fewer rows than the last one read past its end (a crash).
+        self.result = QueryResult()
+        table.reloadData()
         table.tableColumns.forEach(table.removeTableColumn)
         let font = NSFont.monospacedSystemFont(ofSize: 11.5, weight: .regular)
         for (index, name) in result.columns.enumerated() {
@@ -53,6 +56,7 @@ final class QueryResultsView: NSView, NSTableViewDataSource, NSTableViewDelegate
             column.width = min(max(widest, (name as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 12)]).width) + 20, 360)
             table.addTableColumn(column)
         }
+        self.result = result
         summary.stringValue = "\(title) — \(result.message)"
         summary.textColor = .secondaryLabelColor
         table.reloadData()
@@ -69,7 +73,8 @@ final class QueryResultsView: NSView, NSTableViewDataSource, NSTableViewDelegate
     func numberOfRows(in tableView: NSTableView) -> Int { result.rows.count }
 
     func tableView(_ tableView: NSTableView, viewFor column: NSTableColumn?, row: Int) -> NSView? {
-        guard let index = column.flatMap({ Int($0.identifier.rawValue) }), result.rows[row].indices.contains(index) else { return nil }
+        guard let index = column.flatMap({ Int($0.identifier.rawValue) }), result.rows.indices.contains(row),
+              result.rows[row].indices.contains(index) else { return nil }
         let value = result.rows[row][index]
         let field = NSTextField(labelWithString: value ?? "NULL")
         field.font = .monospacedSystemFont(ofSize: 11.5, weight: .regular)
@@ -578,7 +583,9 @@ final class AddConnectionSheet: NSObject {
         DatabaseService.run("SELECT 1", on: connection) { [weak self] result in
             DatabaseService.passwords[connection.id] = nil
             switch result {
-            case .success: self?.hint.stringValue = "✓ Test connection succeeded."
+            case .success:
+                self?.hint.stringValue = "✓ Test connection succeeded."
+                self?.connectsWithoutPassword = self?.password.stringValue.isEmpty == true
             case .failure(let error): self?.hint.stringValue = "✗ " + error.localizedDescription
             }
         }
@@ -586,9 +593,12 @@ final class AddConnectionSheet: NSObject {
 
     @objc private func cancel() { window.sheetParent?.endSheet(window) }
 
+    /// Set when Test Connection succeeded with no password, so connecting doesn't ask for one.
+    private var connectsWithoutPassword = false
+
     @objc private func add() {
         guard let connection = connection() else { return }
-        if !password.stringValue.isEmpty { DatabaseService.passwords[connection.id] = password.stringValue }
+        if !password.stringValue.isEmpty || connectsWithoutPassword { DatabaseService.passwords[connection.id] = password.stringValue }
         window.sheetParent?.endSheet(window)
         onAdd(connection)
     }

@@ -226,7 +226,8 @@ public enum DatabaseClient {
             if !connection.database.isEmpty { arguments += ["-d", connection.database] }
             return ("psql", arguments + ["-c", sql])
         case .mysql:
-            var arguments = ["--batch", "--raw", "-h", connection.location]
+            // UTF-8 whatever the locale: run from the app (no LANG), the client fell back to latin1 and Arabic came back as "????".
+            var arguments = ["--batch", "--raw", "--default-character-set=utf8mb4", "-h", connection.location]
             if !connection.port.isEmpty { arguments += ["-P", connection.port] }
             if !connection.user.isEmpty { arguments += ["-u", connection.user] }
             if !connection.database.isEmpty { arguments += ["-D", connection.database] }
