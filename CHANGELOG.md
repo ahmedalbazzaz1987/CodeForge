@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.14.4
+
+- Kryndev no longer quits when it opens a project whose files have emoji or Windows line endings inside strings or
+  comments (it crashed while indexing a Laravel project, on every launch after that).
+- Laravel projects: Start serves the site with `php artisan serve` and opens it in the browser, and Build runs
+  `composer install`. Before, Start ran the open PHP file on its own.
+
 ## 0.14.3
 
 Fixes found by a full functional test of Kryndev:
