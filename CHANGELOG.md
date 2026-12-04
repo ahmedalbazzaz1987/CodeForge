@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.14.10
+
+- Edit ▸ Insert Snippet (⌃⌘X) lists the language's snippets at the caret, as in Visual Studio, instead of opening
+  the Code Snippets Manager; pick one and Tab through its fields.
+- CodeLens counts references at the symbol's name: Rust and Go showed "0 references" for used types and methods,
+  sometimes on the attribute line above them. Kryndev now asks servers for hierarchical symbols.
+- Run All Tests runs Laravel (`php artisan test --without-tty`, which failed without a terminal) and PHPUnit
+  projects, and Python's tests run once: failing pytest tests ran again under unittest.
+- Class View and Find in Files skip the `vendor` folder at a project's top (Composer, Go, Bundler); a deeper one,
+  like Laravel's `resources/views/vendor`, is still searched.
+- The Error List no longer keeps a closed project's problems that its language server reported late.
+- The Explorer shows files that Pull, a branch switch or a terminal command added or removed, and the Git panel and
+  status bar follow git commands typed in the terminal.
+- The Terminal drops color codes (Laravel's output showed `[30;42;1m`) and asks tools not to send them.
+- Navigate Backward returns to the column the caret was at.
+
 ## 0.14.9
 
 - Extract Method passes variables used only inside interpolated strings (f"{radius}", $"{name}", `${count}`,
