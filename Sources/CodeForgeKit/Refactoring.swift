@@ -40,12 +40,22 @@ public enum ExtractMethod {
         let name = name ?? defaultName(forLanguage: languageId)
         let lines = text.components(separatedBy: "\n")
         let masked = mask(text, language: language).components(separatedBy: "\n")
+        let uses = mask(text, language: language, keepingInterpolations: true).components(separatedBy: "\n")
         let lineStarts = TextLines(text).lineStarts
         func lineOf(_ offset: Int) -> Int { (lineStarts.lastIndex { $0 <= offset }) ?? 0 }
 
         // Whole lines, without blank ones at either end.
         var first = lineOf(selection.location)
         var last = lineOf(max(selection.location, NSMaxRange(selection) - (selection.length > 0 ? 1 : 0)))
+        // A selection that stops in the next line's indentation (Home, then Shift+Down) doesn't take that line,
+        // and one that starts after the last character of its line doesn't take that one.
+        let utf16 = text as NSString
+        func slice(_ from: Int, _ to: Int) -> String { utf16.substring(with: NSRange(location: from, length: max(0, to - from))) }
+        if last > first, slice(lineStarts[last], NSMaxRange(selection)).allSatisfy({ $0 == " " || $0 == "\t" }) { last -= 1 }
+        if first < last {
+            let lineEnd = first + 1 < lineStarts.count ? lineStarts[first + 1] - 1 : utf16.length
+            if slice(selection.location, lineEnd).allSatisfy({ $0 == " " || $0 == "\t" }) { first += 1 }
+        }
         while first <= last, lines[first].trimmingCharacters(in: .whitespaces).isEmpty { first += 1 }
         while last >= first, lines[last].trimmingCharacters(in: .whitespaces).isEmpty { last -= 1 }
         guard first <= last else { return .failure(.emptySelection) }
@@ -76,8 +86,8 @@ public enum ExtractMethod {
         var declaredInside: [(String, String?)] = []
         for index in first...last { declaredInside += flavor.declarations(masked[index], original: lines[index]) }
 
-        let after = masked[(last + 1)..<max(bodyEnd, last + 1)].joined(separator: "\n")
-        let usedInside = identifiers(selected, flavor)
+        let after = uses[(last + 1)..<max(bodyEnd, last + 1)].joined(separator: "\n")
+        let usedInside = identifiers(uses[first...last].joined(separator: "\n"), flavor)
         let usedAfter = identifiers(after, flavor)
         let assignedInside = assignments(selected, flavor)
 
@@ -155,17 +165,73 @@ public enum ExtractMethod {
 
     private static func indentation(_ line: String) -> String { String(line.prefix { $0 == " " || $0 == "\t" }) }
 
-    /// Blanks out strings and comments so that words in them aren't taken for code.
-    public static func mask(_ text: String, language: Language) -> String {
+    /// Blanks out strings and comments so that words in them aren't taken for code. With `keepingInterpolations`,
+    /// the code in interpolation holes stays — f"{radius}", $"{x}", `${x}`, "\(x)" — since it uses variables too.
+    public static func mask(_ text: String, language: Language, keepingInterpolations: Bool = false) -> String {
         let ns = NSMutableString(string: text)
         for token in Tokenizer(language: language).tokens(in: text) where token.kind == .string || token.kind == .comment {
             guard NSMaxRange(token.range) <= ns.length else { continue }
             // One space per UTF-16 unit, so later ranges still line up: an emoji or a \r\n is one Character but two units,
             // and blanking per Character shortened the text until a later range ran past its end (a crash).
-            let units = ns.substring(with: token.range).utf16.map { $0 == 10 || $0 == 13 ? $0 : 32 }
+            var units = Array(ns.substring(with: token.range).utf16)
+            let keep = keepingInterpolations && token.kind == .string
+                ? holes(units, prefix: stringPrefix(before: token.range.location, in: ns), language: language.id) : []
+            for index in units.indices where units[index] != 10 && units[index] != 13 && !keep.contains(index) { units[index] = 32 }
             ns.replaceCharacters(in: token.range, with: String(utf16CodeUnits: units, count: units.count))
         }
         return ns as String
+    }
+
+    /// Letters, `$` and `@` just before a string (f"…", $"…", $@"…"), in case the tokenizer left them out of it.
+    private static func stringPrefix(before location: Int, in text: NSString) -> [UInt16] {
+        var start = location
+        while start > 0, location - start < 3, let scalar = Unicode.Scalar(text.character(at: start - 1)),
+              CharacterSet.letters.contains(scalar) || scalar == "$" || scalar == "@" { start -= 1 }
+        return Array(text.substring(with: NSRange(location: start, length: location - start)).utf16)
+    }
+
+    /// The offsets of the code inside a string's interpolation holes.
+    private static func holes(_ units: [UInt16], prefix: [UInt16], language: String) -> Set<Int> {
+        let quote = units.firstIndex { $0 == 34 || $0 == 39 || $0 == 96 } ?? 0
+        let marks = Set(prefix + units[..<quote])
+        var keep = Set<Int>()
+        // Keeps what follows an opening bracket up to its partner; a top-level ":" or "!" starts a format spec.
+        func scan(from start: Int, open: UInt16, close: UInt16, stopsAtFormat: Bool) -> Int {
+            var depth = 1, nested = 0, index = start
+            while index < units.count {
+                let unit = units[index]
+                if unit == open { depth += 1 } else if unit == close { depth -= 1; if depth == 0 { return index + 1 } }
+                if unit == 40 || unit == 91 { nested += 1 } else if unit == 41 || unit == 93 { nested -= 1 }
+                if stopsAtFormat, depth == 1, nested <= 0, unit == 58 || unit == 33 {
+                    while index < units.count, units[index] != close { index += 1 }
+                    return index + 1
+                }
+                keep.insert(index)
+                index += 1
+            }
+            return index
+        }
+        var index = quote + 1
+        switch language {
+        case "swift":
+            while index + 1 < units.count {
+                index = units[index] == 92 && units[index + 1] == 40 ? scan(from: index + 2, open: 40, close: 41, stopsAtFormat: false) : index + 1
+            }
+        case "javascript" where units.indices.contains(quote) && units[quote] == 96,
+             "typescript" where units.indices.contains(quote) && units[quote] == 96:
+            while index + 1 < units.count {
+                index = units[index] == 36 && units[index + 1] == 123 ? scan(from: index + 2, open: 123, close: 125, stopsAtFormat: false) : index + 1
+            }
+        case "python" where marks.contains(102) || marks.contains(70), "csharp" where marks.contains(36), "vb" where marks.contains(36):
+            while index < units.count {
+                if units[index] == 123 {
+                    if index + 1 < units.count, units[index + 1] == 123 { index += 2; continue }   // {{ is a literal brace
+                    index = scan(from: index + 1, open: 123, close: 125, stopsAtFormat: true)
+                } else { index += 1 }
+            }
+        default: break
+        }
+        return keep
     }
 
     private static func identifiers(_ text: String, _ flavor: Flavor) -> Set<String> {

@@ -55,6 +55,43 @@ final class ExtractMethodTests: XCTestCase {
         return ExtractMethod.extract(text, selection: NSRange(location: start, length: end - start), languageId: language)
     }
 
+    /// Home goes to the first non-blank character, so Home then Shift+Down twice stops in the indentation of the
+    /// `return` line. That line isn't part of the selection.
+    func testSelectionEndingInTheNextLinesIndentation() throws {
+        let code = "def describe(radius):\n    value = radius * 2\n    label = \"small\" if value < 10 else \"large\"\n    print(label)\n    return label\n"
+        let start = (code as NSString).range(of: "label =").location
+        let end = (code as NSString).range(of: "return").location
+        let result = try ExtractMethod.extract(code, selection: NSRange(location: start, length: end - start), languageId: "python", name: "report").get()
+        XCTAssertTrue(result.text.contains("def report(value):"), result.text)
+        XCTAssertTrue(result.text.contains("    label = report(value)\n    return label"), result.text)
+        // Starting after the end of a line's text leaves that line out too.
+        let afterColon = (code as NSString).range(of: ":").location + 1
+        let second = try ExtractMethod.extract(code, selection: NSRange(location: afterColon, length: start - afterColon + 5), languageId: "python").get()
+        XCTAssertTrue(second.text.contains("def new_method(radius):\n    value = radius * 2"), second.text)
+    }
+
+    /// Variables used only inside interpolations (f"{radius}") are still passed to the new method.
+    func testInterpolatedVariablesBecomeParameters() throws {
+        let python = "def describe(radius):\n    value = radius * 2\n    label = \"big\"\n    print(f\"r={radius} v={value:.2f} {{x}}\")\n    return label\n"
+        let result = try extract(python, lines: 3...4, language: "python").get()
+        XCTAssertTrue(result.text.contains("def new_method(radius, value):"), result.text)
+        /// The new method's own header line: the one that declares it, not the call.
+        func header(_ text: String, _ keyword: String) -> String {
+            text.components(separatedBy: "\n").first { $0.contains(keyword) && ($0.contains("ewMethod(") || $0.contains("new_method(")) } ?? ""
+        }
+        let csharp = "class P\n{\n    static void Run(int count)\n    {\n        string name = \"a\";\n        Console.WriteLine($\"{name}: {count:N0}\");\n    }\n}\n"
+        let cs = header(try extract(csharp, lines: 6...6, language: "csharp").get().text, "void")
+        XCTAssertTrue(cs.contains("int count") && cs.contains("string name"), cs)
+        let swift = "func run(count: Int) {\n    let name: String = \"a\"\n    print(\"\\(name) \\(count + 1)\")\n}\n"
+        let sw = header(try extract(swift, lines: 3...3, language: "swift").get().text, "func")
+        XCTAssertTrue(sw.contains("count") && sw.contains("name"), sw)
+        let js = "function run(count) {\n    const name = 'a';\n    console.log(`${name} ${count}`);\n}\n"
+        let javascript = header(try extract(js, lines: 3...3, language: "javascript").get().text, "func")
+        XCTAssertTrue(javascript.contains("count") && javascript.contains("name"), javascript)
+        // Plain strings still don't count.
+        XCTAssertTrue(try extract(python.replacingOccurrences(of: "f\"", with: "\""), lines: 3...4, language: "python").get().text.contains("def new_method():"))
+    }
+
     func testVisualBasic() throws {
         let code = """
             Module Program
