@@ -372,12 +372,17 @@ final class DebugSession {
         for (file, lines) in breakpoints() { sendBreakpoints(for: file, lines: lines) }
     }
 
-    /// The variables in a frame's first scope (usually "Locals").
+    /// The variables in a frame's first scope (usually "Locals"). Top-level code (a Swift main.swift, a script) has no
+    /// locals, its variables being globals: then the frame's "Globals" scope, so the window isn't empty there.
     func locals(frame: Int, completion: @escaping ([Variable]) -> Void) {
         adapter.request("scopes", ["frameId": frame]) { [weak self] response in
             let scopes = (response["body"] as? [String: Any])?["scopes"] as? [[String: Any]] ?? []
             guard let reference = scopes.first?["variablesReference"] as? Int, reference > 0 else { return completion([]) }
-            self?.variables(reference, completion: completion)
+            let globals = scopes.dropFirst().first { ($0["name"] as? String)?.lowercased() == "globals" }?["variablesReference"] as? Int
+            self?.variables(reference) { list in
+                guard list.isEmpty, let globals, globals > 0 else { return completion(list) }
+                self?.variables(globals, completion: completion)
+            }
         }
     }
 
