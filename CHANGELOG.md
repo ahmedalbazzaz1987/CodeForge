@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.14.7
+
+- The Toolbox has items for PHP (with a Laravel tab: route, controller, model, migration column, Blade), SQL, F#,
+  Objective-C, Kotlin, Ruby, Shell and Lua files, which had none.
+- Add Connection no longer shows an empty band between its rows, and long hints wrap instead of running off the edge:
+  the sheet has a fixed width its hint wraps at.
+
 ## 0.14.6
 
 - The debugger's variables list isn't empty in top-level code any more (a Swift main.swift, a script): when a frame has
