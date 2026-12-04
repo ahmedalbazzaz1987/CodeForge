@@ -233,7 +233,8 @@ public enum BuildSystem {
             "rust": "rustc -g {file} -o {out}",
             "go": "go build -gcflags=all='-N -l' -ldflags=-compressdwarf=false -o {out} {file}",
             "python": "python3 -m py_compile {file}",
-            "java": "javac -d {dir} {file}",
+            // Class files go to the build folder like other languages' output, not next to the source.
+            "java": "javac -d {out} {file}",
             "typescript": "npx --yes -p typescript tsc --noEmit --skipLibCheck --target es2022 --module esnext --moduleResolution bundler {file}",
         ]
         guard let template = templates[languageId] else { return nil }

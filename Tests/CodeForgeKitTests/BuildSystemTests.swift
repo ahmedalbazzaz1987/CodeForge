@@ -49,6 +49,11 @@ final class BuildSystemTests: XCTestCase {
         XCTAssertEqual(ExternalChange.action(diskText: "theirs", savedText: "old", editorText: "mine"), .ask)
     }
 
+    func testJavaClassFilesStayOutOfTheSourceFolder() {
+        let plan = BuildSystem.singleFile(URL(fileURLWithPath: "/p/Main.java"), languageId: "java", outputDirectory: URL(fileURLWithPath: "/out"))
+        XCTAssertEqual(plan?.build, "javac -d '/out/Main' '/p/Main.java'")
+    }
+
     func testSingleFileC() {
         let plan = BuildSystem.singleFile(URL(fileURLWithPath: "/p/main.c"), languageId: "c", outputDirectory: URL(fileURLWithPath: "/out"))
         XCTAssertEqual(plan?.build, "clang -std=c17 -g -O0 -Wall '/p/main.c' -o '/out/main'")
