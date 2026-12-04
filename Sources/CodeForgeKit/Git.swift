@@ -15,7 +15,8 @@ public struct GitChange: Equatable, Sendable {
         self.originalPath = originalPath
     }
 
-    public var isStaged: Bool { staged != " " && staged != "?" }
+    /// A conflicted file ("UU", "AA"…) is neither staged nor an ordinary change: it waits in Merge Changes until resolved.
+    public var isStaged: Bool { staged != " " && staged != "?" && !isConflicted }
     public var isUntracked: Bool { staged == "?" }
     public var isConflicted: Bool { staged == "U" || unstaged == "U" || (staged == "A" && unstaged == "A") || (staged == "D" && unstaged == "D") }
 

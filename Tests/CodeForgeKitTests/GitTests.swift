@@ -18,7 +18,9 @@ final class GitTests: XCTestCase {
         XCTAssertEqual(status.behind, 1)
         XCTAssertEqual(status.changes.map(\.path), ["Sources/a.swift", "README.md", "new file.txt", "new.c", "conflict.c"])
         XCTAssertEqual(status.changes.map(\.letter), ["M", "M", "U", "R", "!"])
-        XCTAssertEqual(status.changes.map(\.isStaged), [true, false, false, true, true])
+        // A conflicted file can't be committed until resolved, so it isn't "staged".
+        XCTAssertEqual(status.changes.map(\.isStaged), [true, false, false, true, false])
+        XCTAssertEqual(status.changes.map(\.isConflicted), [false, false, false, false, true])
         XCTAssertEqual(status.changes[3].originalPath, "old.c")
         XCTAssertEqual(GitStatus.parse("## No commits yet on main\n").branch, "main")
     }

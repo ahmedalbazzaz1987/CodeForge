@@ -261,9 +261,11 @@ final class GitChangesView: NSView, NSTableViewDataSource, NSTableViewDelegate, 
         content.isHidden = !isRepository
         notRepository.isHidden = isRepository || folder == nil
         guard let status else { rows = []; table.reloadData(); return }
+        let conflicts = status.changes.filter(\.isConflicted)
         let staged = status.changes.filter(\.isStaged)
-        let unstaged = status.changes.filter { !$0.isStaged || $0.unstaged != " " }
+        let unstaged = status.changes.filter { !$0.isConflicted && (!$0.isStaged || $0.unstaged != " ") }
         rows = []
+        if !conflicts.isEmpty { rows += [.header("Merge Changes (\(conflicts.count))")] + conflicts.map(Row.change) }
         if !staged.isEmpty { rows += [.header("Staged Changes (\(staged.count))")] + staged.map(Row.change) }
         if !unstaged.isEmpty {
             rows += [.header("Changes (\(unstaged.count))")]
@@ -318,7 +320,8 @@ final class GitChangesView: NSView, NSTableViewDataSource, NSTableViewDelegate, 
             folder.lineBreakMode = .byTruncatingHead
             folder.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
             let staged = change.isStaged
-            let toggle = FileTreeView.iconButton(staged ? "minus" : "plus", staged ? "Unstage" : "Stage", #selector(toggleStage(_:)), self)
+            let toggle = FileTreeView.iconButton(change.isConflicted ? "checkmark" : staged ? "minus" : "plus",
+                                                 change.isConflicted ? "Mark Resolved" : staged ? "Unstage" : "Stage", #selector(toggleStage(_:)), self)
             toggle.tag = row
             let stack = NSStackView(views: [letter, name, folder, NSView(), toggle])
             stack.spacing = 6
@@ -371,6 +374,12 @@ final class GitChangesView: NSView, NSTableViewDataSource, NSTableViewDelegate, 
         guard !text.isEmpty else {
             window?.makeFirstResponder(message)
             return NSSound.beep()
+        }
+        if let conflicts = status?.changes.filter(\.isConflicted), !conflicts.isEmpty {
+            let names = conflicts.map(\.path).joined(separator: "\n")
+            Prompt.show("Resolve the merge conflicts first",
+                        message: "Edit these files, remove the conflict markers, then click Mark Resolved (✓):\n\n\(names)")
+            return
         }
         let hasStaged = status?.changes.contains(where: \.isStaged) ?? false
         let commitMessage = text
