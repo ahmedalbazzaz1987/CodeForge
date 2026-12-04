@@ -563,4 +563,24 @@ final class CrashAndCompileColorTests: XCTestCase {
         XCTAssertEqual(failed.first?.message, "Test failed: TestApp.UnitTest1.Test1 — Assert.Equal() Failure: Values differ")
         XCTAssertTrue(BuiltInSnippets.all.contains { $0.languageId == "fsharp" && $0.shortcut == "pf" })
     }
+
+    func testTypeScriptBuildsNeverFetchTheWrongTscPackage() throws {
+        // `npx tsc` without -p typescript downloads the unrelated "tsc" package when TypeScript isn't installed.
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("cf-ts-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try "{}".write(to: folder.appendingPathComponent("tsconfig.json"), atomically: true, encoding: .utf8)
+        XCTAssertEqual(BuildSystem.detect(in: folder)?.build, "npx --yes -p typescript tsc")
+        let file = folder.appendingPathComponent("index.ts")
+        let single = BuildSystem.singleFile(file, languageId: "typescript", outputDirectory: folder)
+        XCTAssertTrue(single?.build.hasPrefix("npx --yes -p typescript tsc --noEmit") == true)
+    }
+
+    func testNpmBuildInstallsThePackagesFirst() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("cf-npm-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try #"{ "scripts": { "build": "tsc", "start": "node dist/index.js" } }"#.write(to: folder.appendingPathComponent("package.json"), atomically: true, encoding: .utf8)
+        XCTAssertEqual(BuildSystem.detect(in: folder)?.build, "npm install && npm run build")
+    }
 }

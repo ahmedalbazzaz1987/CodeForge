@@ -80,6 +80,26 @@ public enum BuildSystem {
         return nil
     }
 
+    /// The program a Makefile builds by default: its first target, or the first prerequisite of `all`. Nil when that
+    /// isn't a plain file name (a variable, a pattern, an object file or a phony target like `clean`).
+    public static func makeProgram(_ makefile: String) -> String? {
+        for line in makefile.components(separatedBy: "\n") {
+            guard let first = line.first, ![" ", "\t", "#"].contains(first), let colon = line.firstIndex(of: ":") else { continue }
+            let head = line[..<colon], rest = line[line.index(after: colon)...]
+            // `NAME := value` and `NAME = a:b` are variables, not rules.
+            if head.contains("=") || rest.hasPrefix("=") { continue }
+            guard var name = head.split(separator: " ").first.map(String.init), !name.hasPrefix("."), !name.contains("%") else { continue }
+            if name == "all" {
+                guard let prerequisite = rest.split(whereSeparator: { $0 == " " || $0 == "\t" }).first else { return nil }
+                name = String(prerequisite)
+            }
+            let notAProgram = [".o", ".a", ".so", ".dylib"].contains(where: name.hasSuffix) || name.contains("$")
+                || ["clean", "install", "test", "run", "check"].contains(name)
+            return notAProgram ? nil : name
+        }
+        return nil
+    }
+
     /// The .NET project file in a folder, or in the first subfolder that has one (a solution's project).
     public static func dotnetProject(in folder: URL) -> URL? {
         let names = ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []).sorted()
@@ -177,18 +197,28 @@ public enum BuildSystem {
             return BuildPlan(name: "Xcode project", build: "xcodebuild -configuration Debug build", clean: "xcodebuild clean", folder: path)
         }
         if names.contains("Makefile") || names.contains("makefile") {
-            return BuildPlan(name: "Make", build: "make", clean: "make clean", folder: path)
+            // Start runs the program the Makefile builds, as Visual Studio starts the project: the open file alone
+            // wouldn't link when the program has more than one source file.
+            let makefile = read(names.contains("Makefile") ? "Makefile" : "makefile")
+            let program = makeProgram(makefile)
+            let hasRunTarget = makefile.range(of: #"(?m)^run[ \t]*:"#, options: .regularExpression) != nil
+            let run = hasRunTarget ? "make run" : program.map { "make && " + CommandTemplate.shellQuote("./" + $0) }
+            return BuildPlan(name: "Make", build: "make", clean: "make clean",
+                             program: program.map { folder.appendingPathComponent($0).path }, folder: path,
+                             run: run, languages: ["c", "cpp", "objc", "makefile"])
         }
         if names.contains("package.json") {
             let manifest = read("package.json")
             let hasBuild = manifest.contains("\"build\""), hasStart = manifest.contains("\"start\"")
             if hasBuild || hasStart {
-                return BuildPlan(name: "npm", build: hasBuild ? "npm run build" : "npm install", folder: path,
+                // Install first, like dotnet build restores: a project just cloned or unzipped has no node_modules yet.
+                return BuildPlan(name: "npm", build: hasBuild ? "npm install && npm run build" : "npm install", folder: path,
                                  run: hasStart ? "npm start" : nil, languages: ["javascript", "typescript", "json", "html", "css"])
             }
         }
         if names.contains("tsconfig.json") {
-            return BuildPlan(name: "TypeScript", build: "npx --yes tsc", folder: path)
+            // `-p typescript`: without it, npx fetches the unrelated "tsc" package when TypeScript isn't installed here.
+            return BuildPlan(name: "TypeScript", build: "npx --yes -p typescript tsc", folder: path)
         }
         return nil
     }
@@ -204,7 +234,7 @@ public enum BuildSystem {
             "go": "go build -gcflags=all='-N -l' -ldflags=-compressdwarf=false -o {out} {file}",
             "python": "python3 -m py_compile {file}",
             "java": "javac -d {dir} {file}",
-            "typescript": "npx --yes tsc --noEmit {file}",
+            "typescript": "npx --yes -p typescript tsc --noEmit --skipLibCheck --target es2022 --module esnext --moduleResolution bundler {file}",
         ]
         guard let template = templates[languageId] else { return nil }
         let compiles = ["c", "cpp", "objc", "swift", "rust", "go"].contains(languageId)

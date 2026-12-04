@@ -21,6 +21,8 @@ final class EditorDocument: NSObject, NSTextViewDelegate {
     private let untitledName: String
     /// The text as last opened or saved, so undoing back to it clears the unsaved mark.
     private var savedText: String
+    /// The file's modification date when it was last read or saved, to notice changes made outside Kryndev.
+    private var diskDate: Date?
     private var tokenizer: Tokenizer
     private var highlightGeneration = 0
 
@@ -59,6 +61,7 @@ final class EditorDocument: NSObject, NSTextViewDelegate {
         self.url = url
         self.untitledName = untitledName
         savedText = text
+        diskDate = url.flatMap(Self.modificationDate)
         let firstLine = text.prefix(200).split(separator: "\n", maxSplits: 1).first.map(String.init)
         language = url.map { Languages.forFile(named: $0.lastPathComponent, firstLine: firstLine) } ?? Languages.plainText
         tokenizer = Tokenizer(language: language)
@@ -135,8 +138,47 @@ final class EditorDocument: NSObject, NSTextViewDelegate {
         guard let url else { return }
         try textView.string.write(to: url, atomically: true, encoding: .utf8)
         savedText = textView.string
+        diskDate = Self.modificationDate(url)
         isDirty = false
         session?.saved()
+    }
+
+    private static func modificationDate(_ url: URL) -> Date? {
+        (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
+    }
+
+    /// Takes in a change made to the file outside Kryndev (Terminal, git, a formatter) and says what it did. `.ask` changes
+    /// nothing, as the tab's unsaved edits would be lost: the caller asks, then calls `reloadFromDisk(force: true)` or
+    /// `keepEdits()`.
+    @discardableResult
+    func reloadFromDisk(force: Bool = false) -> ExternalChange {
+        guard let url, let date = Self.modificationDate(url), force || date != diskDate,
+              let text = try? Self.readText(url) else { return .none }
+        let action = force ? .reload : ExternalChange.action(diskText: text, savedText: savedText, editorText: textView.string)
+        switch action {
+        case .none: break
+        case .adopt: savedText = text; isDirty = false
+        case .reload: replaceText(with: text)
+        case .ask: return .ask
+        }
+        diskDate = date
+        return action
+    }
+
+    /// Keeps the tab's edits over a change on disk; saving them will replace it.
+    func keepEdits() { diskDate = url.flatMap(Self.modificationDate) }
+
+    /// Replaces the whole text as one undoable edit, keeping the cursor where it was.
+    private func replaceText(with text: String) {
+        savedText = text
+        let selection = textView.selectedRange()
+        let whole = NSRange(location: 0, length: (textView.string as NSString).length)
+        if textView.shouldChangeText(in: whole, replacementString: text) {
+            textView.replaceCharacters(in: whole, with: text)
+            textView.didChangeText()
+        }
+        textView.setSelectedRange(NSRange(location: min(selection.location, (text as NSString).length), length: 0))
+        isDirty = false
     }
 
     /// 1-based line and column of the insertion point.

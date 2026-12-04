@@ -26,6 +26,29 @@ final class BuildSystemTests: XCTestCase {
         XCTAssertNil(BuildSystem.detect(in: try folder(["package.json": #"{"name": "x"}"#])))
     }
 
+    /// Start on a C program with several source files runs what make builds; compiling only main.c can't link.
+    func testMakeStartsTheProgramTheMakefileBuilds() throws {
+        let f = try folder(["Makefile": "CFLAGS = -g\ninventory: main.o inventory.o\n\t$(CC) $^ -o $@\n%.o: %.c\n\t$(CC) -c $<\nclean:\n\trm -f inventory *.o\n"])
+        let plan = BuildSystem.detect(in: f)
+        XCTAssertEqual(plan?.run, "make && './inventory'")
+        XCTAssertEqual(plan?.program, f.path + "/inventory")
+        XCTAssertEqual(plan?.languages.contains("c"), true)
+        XCTAssertEqual(BuildSystem.makeProgram("CC := clang\n.PHONY: all\nall: bin/app tools\n"), "bin/app")
+        XCTAssertEqual(BuildSystem.makeProgram("%.o: %.c\n\tcc -c $<\napp: a.o\n"), "app")
+        XCTAssertNil(BuildSystem.makeProgram("all:\n"))
+        XCTAssertNil(BuildSystem.makeProgram("$(TARGET): main.o\n"))
+        XCTAssertNil(BuildSystem.makeProgram("clean:\n\trm -f *.o\n"))
+        XCTAssertEqual(BuildSystem.detect(in: try folder(["Makefile": "app: main.c\nrun: app\n\t./app --demo\n"]))?.run, "make run")
+    }
+
+    /// A file changed outside the editor reloads in a tab with no edits; with edits, the user is asked.
+    func testExternalChangesReloadOrAsk() {
+        XCTAssertEqual(ExternalChange.action(diskText: "a", savedText: "a", editorText: "a b"), .none)
+        XCTAssertEqual(ExternalChange.action(diskText: "new", savedText: "old", editorText: "old"), .reload)
+        XCTAssertEqual(ExternalChange.action(diskText: "mine", savedText: "old", editorText: "mine"), .adopt)
+        XCTAssertEqual(ExternalChange.action(diskText: "theirs", savedText: "old", editorText: "mine"), .ask)
+    }
+
     func testSingleFileC() {
         let plan = BuildSystem.singleFile(URL(fileURLWithPath: "/p/main.c"), languageId: "c", outputDirectory: URL(fileURLWithPath: "/out"))
         XCTAssertEqual(plan?.build, "clang -std=c17 -g -O0 -Wall '/p/main.c' -o '/out/main'")

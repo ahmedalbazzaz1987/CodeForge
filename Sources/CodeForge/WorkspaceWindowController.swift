@@ -121,6 +121,10 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSS
         connectCallbacks()
         select(-1)
         NotificationCenter.default.addObserver(self, selector: #selector(appDidBecomeActive), name: NSApplication.didBecomeActiveNotification, object: nil)
+        // A file can change while Kryndev is in front too: from its own terminal, a build step or Git.
+        Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+            self?.reloadFilesChangedOnDisk()
+        }
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -544,6 +548,37 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSS
     @objc private func appDidBecomeActive() {
         explorer.reload()
         git.refresh()
+        reloadFilesChangedOnDisk()
+    }
+
+    private var askingAboutDiskChange = false
+
+    /// Tabs follow changes made to their files outside Kryndev, as in Visual Studio: without this, the next Save
+    /// silently put back the old text over a git checkout or a formatter's work.
+    private func reloadFilesChangedOnDisk() {
+        guard !askingAboutDiskChange else { return }
+        var changed = false
+        for document in documents {
+            switch document.reloadFromDisk() {
+            case .none: continue
+            case .adopt, .reload: changed = true
+            case .ask:
+                // Unsaved edits would be lost: ask, but only while the user is here to answer.
+                guard NSApp.isActive else { continue }
+                askingAboutDiskChange = true
+                if let index = documents.firstIndex(where: { $0 === document }) { select(index) }
+                if Prompt.confirm("“\(document.displayName)” changed on disk",
+                                  message: "It was changed outside Kryndev, and this tab has unsaved changes. Reload it from disk and lose them?",
+                                  button: "Reload") {
+                    document.reloadFromDisk(force: true)
+                    changed = true
+                } else {
+                    document.keepEdits()
+                }
+                askingAboutDiskChange = false
+            }
+        }
+        if changed, current != nil { updateProperties() }
     }
 
     // MARK: Documents
@@ -1144,13 +1179,13 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSS
             return console.focusInput()
         }
         guard let document = current else {
-            return Prompt.show("Nothing to run", message: "Open a file, or choose Run ▸ Set Run Command… to run a command for this folder.")
+            return Prompt.show("Nothing to run", message: "Open a file, or choose Debug ▸ Set Run Command… to run a command for this folder.")
         }
         guard document.url != nil || saveAs(document), let file = document.url else { return }
         if document.isDirty { guard save(document) else { return } }
         guard let template = document.language.runCommand else {
             return Prompt.show("Kryndev doesn't know how to run \(document.language.name) files",
-                               message: "Choose Run ▸ Set Run Command… to enter the command for this folder.")
+                               message: "Choose Debug ▸ Set Run Command… to enter the command for this folder.")
         }
         guard toolIsInstalled(for: template) else { return }
         let output = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
