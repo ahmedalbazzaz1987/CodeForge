@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.14.5
+
+- Running a query that returns fewer rows than the previous one no longer makes Kryndev quit (Query Results redrew the
+  old rows against the new result).
+- MySQL results show Arabic and emoji correctly: the client is told to use UTF-8 instead of following the locale, which
+  is empty for an app and turned them into "????".
+- Add Connection doesn't ask for a password again when Test Connection already succeeded without one.
+
 ## 0.14.4
 
 - Kryndev no longer quits when it opens a project whose files have emoji or Windows line endings inside strings or
