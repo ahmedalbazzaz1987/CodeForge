@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.14.3
+
+Fixes found by a full functional test of Kryndev:
+
+- A tab follows its file when it changes outside Kryndev (a git checkout, a formatter, the terminal): it reloads when
+  it has no unsaved edits, and Kryndev asks before replacing edits. Before, the next Save silently wrote the old text
+  back over the change.
+- Start in a C or C++ project with a Makefile runs the program make builds (or `make run`), and the debugger debugs it.
+  Before, Start compiled only the open file, so a program with several source files failed to link.
+- Build in an npm project runs npm install first, like dotnet build restores, so a project just cloned builds.
+- TypeScript builds use the real TypeScript compiler: they fetched an unrelated npm package called "tsc" and failed.
+- Java builds put their class files in the build folder instead of next to the source.
+
 ## 0.14.2
 
 Fixes found by building a whole ASP.NET Core shopping site in Kryndev:
