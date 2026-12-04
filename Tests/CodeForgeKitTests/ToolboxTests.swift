@@ -14,6 +14,14 @@ final class ToolboxTests: XCTestCase {
         XCTAssertEqual(ToolboxCatalog.groups(forLanguage: "razor").map(\.name), ["ASP.NET Tag Helpers", "HTML", "Bootstrap"])
         XCTAssertEqual(ToolboxCatalog.groups(forLanguage: "vb").first?.name, "VB.NET Snippets")
         XCTAssertTrue(ToolboxCatalog.groups(forLanguage: "markdown").isEmpty)
+        // Every language you write programs in has a Toolbox; only data files (Markdown, JSON…) have none.
+        for language in ["php", "sql", "fsharp", "objc", "kotlin", "ruby", "shell", "lua"] {
+            XCTAssertFalse(ToolboxCatalog.groups(forLanguage: language).isEmpty, language)
+        }
+        XCTAssertEqual(ToolboxCatalog.groups(forLanguage: "php").map(\.name), ["PHP Snippets", "Laravel"])
+        // A PHP variable is not a snippet field: only $0 is replaced.
+        let foreach = ToolboxCatalog.groups(forLanguage: "php")[0].items.first { $0.name == "foreach" }!
+        XCTAssertTrue(foreach.expanded(indent: "").text.contains("as $item"))
         for language in ["html", "razor", "csharp", "vb", "swift", "python", "javascript", "css"] {
             for group in ToolboxCatalog.groups(forLanguage: language) {
                 for item in group.items { XCTAssertTrue(item.snippet.contains("$0") || !item.snippet.isEmpty, item.name) }

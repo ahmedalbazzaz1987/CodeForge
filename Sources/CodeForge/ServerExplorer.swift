@@ -512,7 +512,12 @@ final class AddConnectionSheet: NSObject {
             stack.bottomAnchor.constraint(equalTo: content.bottomAnchor),
             buttons.widthAnchor.constraint(equalTo: grid.widthAnchor),
             hint.widthAnchor.constraint(equalTo: grid.widthAnchor),
+            // A fixed width the hint wraps at: measured at one width and drawn at another, the sheet came out taller
+            // than its rows and the grid showed the difference as an empty band (and long hints ran off the edge).
+            stack.widthAnchor.constraint(equalToConstant: Self.width),
+            grid.widthAnchor.constraint(equalToConstant: Self.width - 40),
         ])
+        hint.preferredMaxLayoutWidth = Self.width - 40
         window.contentView = content
         kindChanged()
     }
@@ -524,6 +529,8 @@ final class AddConnectionSheet: NSObject {
 
     private var selectedKind: DataConnection.Kind { DataConnection.Kind.allCases[max(kind.indexOfSelectedItem, 0)] }
 
+    private static let width: CGFloat = 560
+
     @objc private func kindChanged() {
         let isFile = selectedKind == .sqlite
         rows.file?.isHidden = !isFile
@@ -533,7 +540,7 @@ final class AddConnectionSheet: NSObject {
         // Fit the sheet to the rows that are showing.
         if let content = window.contentView {
             content.layoutSubtreeIfNeeded()
-            window.setContentSize(NSSize(width: max(content.fittingSize.width, 500), height: content.fittingSize.height))
+            window.setContentSize(NSSize(width: Self.width, height: content.fittingSize.height))
         }
     }
 

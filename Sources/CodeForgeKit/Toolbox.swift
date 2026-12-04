@@ -51,6 +51,14 @@ public enum ToolboxCatalog {
         case "go": [go]
         case "rust": [rust]
         case "css": [css]
+        case "php": [php, laravel]
+        case "sql": [sql]
+        case "fsharp": [fsharp]
+        case "objc": [objc, c]
+        case "kotlin": [kotlin]
+        case "ruby": [ruby]
+        case "shell": [shell]
+        case "lua": [lua]
         default: []
         }
     }
@@ -223,6 +231,97 @@ public enum ToolboxCatalog {
         ToolboxItem("for in", "repeat", "for item in $0 {\n}"),
         ToolboxItem("switch", "switch.2", "switch $0 {\ncase .a:\n    break\ndefault:\n    break\n}"),
         ToolboxItem("do / catch", "exclamationmark.shield", "do {\n    $0\n} catch {\n    print(error)\n}"),
+    ])
+
+    static let php = ToolboxGroup(name: "PHP Snippets", items: [
+        ToolboxItem("<?php", "play", "<?php\n\ndeclare(strict_types=1);\n\n$0"),
+        ToolboxItem("Function", "f.square", "function $0name(): void\n{\n}"),
+        ToolboxItem("Class", "c.square", "final class $0Name\n{\n    public function __construct()\n    {\n    }\n}"),
+        ToolboxItem("if", "arrow.triangle.branch", "if ($0condition) {\n}"),
+        ToolboxItem("foreach", "repeat", "foreach ($0items as $item) {\n}"),
+        ToolboxItem("try…catch", "exclamationmark.shield", "try {\n    $0\n} catch (\\Throwable $error) {\n    echo $error->getMessage();\n}"),
+        ToolboxItem("echo", "text.alignleft", "echo \"$0\\n\";"),
+        ToolboxItem("PDO query", "tablecells", "$pdo = new PDO('sqlite:$0database.db');\n$statement = $pdo->prepare('SELECT * FROM items WHERE id = ?');\n$statement->execute([$id]);\n$rows = $statement->fetchAll(PDO::FETCH_ASSOC);"),
+    ])
+
+    static let laravel = ToolboxGroup(name: "Laravel", items: [
+        ToolboxItem("Route", "globe", "Route::get('/$0path', function () {\n    return view('welcome');\n});"),
+        ToolboxItem("Controller", "c.square", "<?php\n\nnamespace App\\Http\\Controllers;\n\nuse Illuminate\\Http\\Request;\n\nclass $0NameController extends Controller\n{\n    public function index(Request $request)\n    {\n        return view('index');\n    }\n}"),
+        ToolboxItem("Model", "shippingbox", "<?php\n\nnamespace App\\Models;\n\nuse Illuminate\\Database\\Eloquent\\Model;\n\nclass $0Name extends Model\n{\n    protected $fillable = ['name'];\n}"),
+        ToolboxItem("Migration column", "tablecells", "$table->string('$0name');"),
+        ToolboxItem("Blade @foreach", "repeat", "@foreach ($items as $item)\n    $0\n@endforeach"),
+        ToolboxItem("Blade @if", "arrow.triangle.branch", "@if ($0condition)\n@endif"),
+    ])
+
+    static let sql = ToolboxGroup(name: "SQL Snippets", items: [
+        ToolboxItem("SELECT", "tablecells", "SELECT $0*\nFROM table_name\nWHERE condition;"),
+        ToolboxItem("INSERT", "shippingbox", "INSERT INTO $0table_name (column1, column2)\nVALUES (value1, value2);"),
+        ToolboxItem("UPDATE", "shippingbox", "UPDATE $0table_name\nSET column1 = value1\nWHERE condition;"),
+        ToolboxItem("DELETE", "shippingbox", "DELETE FROM $0table_name\nWHERE condition;"),
+        ToolboxItem("CREATE TABLE", "tablecells", "CREATE TABLE $0table_name (\n    id INTEGER PRIMARY KEY,\n    name TEXT NOT NULL\n);"),
+        ToolboxItem("JOIN", "tablecells", "SELECT a.*, b.*\nFROM $0table_a a\nJOIN table_b b ON b.a_id = a.id;"),
+        ToolboxItem("GROUP BY", "tablecells", "SELECT column1, COUNT(*)\nFROM $0table_name\nGROUP BY column1\nORDER BY COUNT(*) DESC;"),
+        ToolboxItem("Transaction", "exclamationmark.shield", "BEGIN TRANSACTION;\n$0\nCOMMIT;"),
+    ])
+
+    static let fsharp = ToolboxGroup(name: "F# Snippets", items: [
+        ToolboxItem("EntryPoint", "play", "[<EntryPoint>]\nlet main argv =\n    $0\n    0"),
+        ToolboxItem("Function", "f.square", "let $0name x =\n    x"),
+        ToolboxItem("Record", "shippingbox", "type $0Name = { Id: int; Name: string }"),
+        ToolboxItem("Union", "shippingbox", "type $0Shape =\n    | Circle of radius: float\n    | Square of side: float"),
+        ToolboxItem("match", "arrow.triangle.branch", "match $0value with\n| Some x -> x\n| None -> 0"),
+        ToolboxItem("for loop", "repeat", "for item in $0items do\n    printfn \"%A\" item"),
+        ToolboxItem("try…with", "exclamationmark.shield", "try\n    $0\nwith ex ->\n    printfn \"%s\" ex.Message"),
+        ToolboxItem("printfn", "text.alignleft", "printfn \"$0%s\" value"),
+    ])
+
+    static let objc = ToolboxGroup(name: "Objective-C Snippets", items: [
+        ToolboxItem("main", "play", "#import <Foundation/Foundation.h>\n\nint main(int argc, const char *argv[]) {\n    @autoreleasepool {\n        $0\n    }\n    return 0;\n}"),
+        ToolboxItem("@interface", "c.square", "@interface $0Name : NSObject\n@property (nonatomic, copy) NSString *title;\n@end\n\n@implementation Name\n@end"),
+        ToolboxItem("Method", "f.square", "- (void)$0methodName {\n}"),
+        ToolboxItem("if", "arrow.triangle.branch", "if ($0condition) {\n}"),
+        ToolboxItem("for…in", "repeat", "for (id item in $0items) {\n}"),
+        ToolboxItem("@try", "exclamationmark.shield", "@try {\n    $0\n} @catch (NSException *exception) {\n    NSLog(@\"%@\", exception.reason);\n}"),
+        ToolboxItem("NSLog", "text.alignleft", "NSLog(@\"$0%@\", value);"),
+        ToolboxItem("NSArray", "shippingbox", "NSArray<NSString *> *items = @[$0@\"one\", @\"two\"];"),
+    ])
+
+    static let kotlin = ToolboxGroup(name: "Kotlin Snippets", items: [
+        ToolboxItem("main", "play", "fun main() {\n    $0\n}"),
+        ToolboxItem("Function", "f.square", "fun $0name() {\n}"),
+        ToolboxItem("Data class", "c.square", "data class $0Name(val id: Int, val name: String)"),
+        ToolboxItem("when", "arrow.triangle.branch", "when ($0value) {\n    1 -> println(\"one\")\n    else -> println(\"other\")\n}"),
+        ToolboxItem("for", "repeat", "for (item in $0items) {\n}"),
+        ToolboxItem("try…catch", "exclamationmark.shield", "try {\n    $0\n} catch (e: Exception) {\n    println(e.message)\n}"),
+        ToolboxItem("println", "text.alignleft", "println(\"$0\")"),
+    ])
+
+    static let ruby = ToolboxGroup(name: "Ruby Snippets", items: [
+        ToolboxItem("def", "f.square", "def $0name\nend"),
+        ToolboxItem("class", "c.square", "class $0Name\n  def initialize\n  end\nend"),
+        ToolboxItem("if", "arrow.triangle.branch", "if $0condition\nend"),
+        ToolboxItem("each", "repeat", "$0items.each do |item|\nend"),
+        ToolboxItem("begin…rescue", "exclamationmark.shield", "begin\n  $0\nrescue StandardError => e\n  puts e.message\nend"),
+        ToolboxItem("puts", "text.alignleft", "puts \"$0\""),
+    ])
+
+    static let shell = ToolboxGroup(name: "Shell Snippets", items: [
+        ToolboxItem("Script", "play", "#!/bin/sh\nset -eu\n\n$0"),
+        ToolboxItem("Function", "f.square", "$0name() {\n}"),
+        ToolboxItem("if", "arrow.triangle.branch", "if [ $0condition ]; then\nfi"),
+        ToolboxItem("for", "repeat", "for item in $0items; do\n    echo \"$item\"\ndone"),
+        ToolboxItem("while read", "repeat", "while IFS= read -r line; do\n    $0\ndone < file.txt"),
+        ToolboxItem("case", "arrow.triangle.branch", "case \"$0value\" in\n    start) ;;\n    *) ;;\nesac"),
+        ToolboxItem("echo", "text.alignleft", "echo \"$0\""),
+    ])
+
+    static let lua = ToolboxGroup(name: "Lua Snippets", items: [
+        ToolboxItem("function", "f.square", "local function $0name()\nend"),
+        ToolboxItem("table", "shippingbox", "local $0items = {}"),
+        ToolboxItem("if", "arrow.triangle.branch", "if $0condition then\nend"),
+        ToolboxItem("for ipairs", "repeat", "for i, item in ipairs($0items) do\nend"),
+        ToolboxItem("pcall", "exclamationmark.shield", "local ok, err = pcall(function()\n    $0\nend)\nif not ok then print(err) end"),
+        ToolboxItem("print", "text.alignleft", "print($0)"),
     ])
 
     static let python = ToolboxGroup(name: "Python Snippets", items: [
