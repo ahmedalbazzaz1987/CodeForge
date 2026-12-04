@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14.8
+
+- Git Changes after a merge conflict: conflicted files get their own Merge Changes section with a Mark Resolved (✓)
+  button, instead of appearing under both Staged Changes and Changes with a "Commit Staged" button that Git refuses.
+  Commit says to resolve the conflicts first.
+
 ## 0.14.7
 
 - The Toolbox has items for PHP (with a Laravel tab: route, controller, model, migration column, Blade), SQL, F#,
