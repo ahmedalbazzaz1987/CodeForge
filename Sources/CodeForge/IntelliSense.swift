@@ -191,12 +191,26 @@ final class LanguageSession {
         let lines = (document?.textView.string ?? "").components(separatedBy: "\n")
         server.request("textDocument/documentSymbol", ["textDocument": ["uri": uri]]) { result in
             var symbols: [Symbol] = []
-            /// Older servers give only the whole declaration's range; point at the name inside it instead.
-            func nameColumn(_ name: String, line: Int, from column: Int) -> Int {
-                guard lines.indices.contains(line), !name.isEmpty else { return column }
-                let text = lines[line] as NSString
-                let found = text.range(of: name, options: [], range: NSRange(location: min(column, text.length), length: text.length - min(column, text.length)))
-                return found.location == NSNotFound ? column : found.location
+            /// Older servers give only the whole declaration's range, which can start at attributes or doc comments
+            /// (`#[derive(Debug)]`, `[Fact]`, `///`) above it; point at the name inside it instead.
+            func namePosition(_ name: String, line: Int, from column: Int, to lastLine: Int) -> (Int, Int) {
+                // Swift's "area(radius:)", C#'s "List<T>", Go's "(*Server).routes": the identifier is what's written in
+                // the code.
+                var bare = Substring(name)
+                if bare.hasPrefix("("), let receiver = bare.range(of: ").") { bare = bare[receiver.upperBound...] }
+                let word = String(bare.prefix { $0 != "(" && $0 != "<" && $0 != " " }.split(separator: ".").last ?? "")
+                guard !word.isEmpty else { return (line, column) }
+                for index in line...max(line, lastLine) where lines.indices.contains(index) {
+                    let trimmed = lines[index].trimmingCharacters(in: .whitespaces)
+                    // A doc comment or attribute above the declaration can mention the name too.
+                    if index < lastLine, ["//", "/*", "*", "#", "--", "'"].contains(where: { trimmed.hasPrefix($0) }) { continue }
+                    let text = lines[index] as NSString
+                    let start = index == line ? min(column, text.length) : 0
+                    let found = text.range(of: "\\b" + NSRegularExpression.escapedPattern(for: word) + "\\b", options: .regularExpression,
+                                           range: NSRange(location: start, length: text.length - start))
+                    if found.location != NSNotFound { return (index, found.location) }
+                }
+                return (line, column)
             }
             func position(_ range: Any?) -> (Int, Int)? {
                 guard let start = (range as? [String: Any])?["start"] as? [String: Any],
@@ -207,9 +221,10 @@ final class LanguageSession {
             func walk(_ items: [[String: Any]]) {
                 for item in items {
                     let range = item["range"] ?? (item["location"] as? [String: Any])?["range"]
-                    if interesting.contains(item["kind"] as? Int ?? 0), let (line, character) = position(item["selectionRange"] ?? range) {
+                    if interesting.contains(item["kind"] as? Int ?? 0), let (start, character) = position(item["selectionRange"] ?? range) {
                         let name = item["name"] as? String ?? ""
-                        let column = item["selectionRange"] == nil ? nameColumn(name, line: line, from: character) : character
+                        let (line, column) = item["selectionRange"] == nil
+                            ? namePosition(name, line: start, from: character, to: endLine(range) ?? start) : (start, character)
                         symbols.append(Symbol(name: name, line: line + 1, character: column, endLine: (endLine(range) ?? line) + 1))
                     }
                     walk(item["children"] as? [[String: Any]] ?? [])
@@ -344,6 +359,8 @@ protocol CodeTextViewAssistant: AnyObject {
     /// Return true to swallow an editing command (arrow keys, Return, Tab, Escape) while the completion list is open.
     func textView(_ textView: CodeTextView, handle command: Selector) -> Bool
     func textViewRequestedCompletion(_ textView: CodeTextView)
+    /// Edit ▸ Insert Snippet: the language's snippets to pick from at the caret.
+    func textViewRequestedSnippets(_ textView: CodeTextView)
     func textView(_ textView: CodeTextView, hoverAt index: Int)
     func textViewEndedHover(_ textView: CodeTextView)
     func textView(_ textView: CodeTextView, goToDefinitionAt index: Int)
@@ -428,6 +445,26 @@ final class IntelliSense: CodeTextViewAssistant {
     func textViewRequestedCompletion(_ textView: CodeTextView) {
         guard let document = document(textView), document.session != nil || usesBasic(document) else { return NSSound.beep() }
         requestCompletion(textView, document: document, explicit: true)
+    }
+
+    /// Insert Snippet, as in Visual Studio: a list of only this language's snippets at the caret. Picking one inserts it
+    /// with its fields to fill in, like typing its shortcut and pressing Tab.
+    func textViewRequestedSnippets(_ textView: CodeTextView) {
+        guard let document = document(textView) else { return NSSound.beep() }
+        let items = snippetItems(document.language.id)
+        guard !items.isEmpty else {
+            onStatus?("No snippets for \(document.language.name): add some in Tools ▸ Code Snippets Manager")
+            return NSSound.beep()
+        }
+        requestGeneration += 1      // a completion request still on its way mustn't replace this list
+        completion.languageId = document.language.id
+        completion.session = document.session
+        completion.history = history
+        completion.onAccepted = { [weak self, weak document] item, _ in
+            guard let self, let document else { return }
+            history.used(item.label, languageId: document.language.id)
+        }
+        completion.show(items, in: textView, wordStart: textView.selectedRange().location)
     }
 
     private func snippetItems(_ language: String) -> [LanguageSession.CompletionItem] {

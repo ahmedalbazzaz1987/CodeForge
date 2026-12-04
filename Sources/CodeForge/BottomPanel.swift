@@ -423,6 +423,8 @@ final class TerminalView: NSView {
     private var historyIndex = 0
     private var pending = ""
     private static let marker = "\u{1E}CWD:"
+    /// After each command: it may have made, moved or deleted files the Explorer shows.
+    var onCommandFinished: (() -> Void)?
     var directory: URL = FileManager.default.homeDirectoryForCurrentUser {
         didSet { if shell != nil, oldValue != directory { send("cd \(CommandTemplate.shellQuote(directory.path))", echo: false) } }
     }
@@ -483,6 +485,9 @@ final class TerminalView: NSView {
         process.currentDirectoryURL = directory
         var environment = ProcessInfo.processInfo.environment
         environment["TERM"] = "dumb"
+        // There's no terminal to draw colors: ask tools not to send them (Laravel, npm…), as the Output pane does.
+        environment["NO_COLOR"] = "1"
+        environment["CLICOLOR"] = "0"
         environment["PAGER"] = "cat"
         environment["GIT_PAGER"] = "cat"
         process.environment = environment
@@ -524,15 +529,16 @@ final class TerminalView: NSView {
             guard let end = pending[range.upperBound...].firstIndex(of: "\n") else { break }
             var before = String(pending[..<range.lowerBound])
             if before.hasSuffix("\n") { before.removeLast() }   // the newline printf added
-            append(before, color: Theme.text)
+            append(Runner.stripTerminalCodes(before), color: Theme.text)
             let cwd = String(pending[range.upperBound..<end])
             let home = FileManager.default.homeDirectoryForCurrentUser.path
             prompt.stringValue = (cwd == home ? "~" : (cwd as NSString).lastPathComponent) + " %"
             pending = String(pending[pending.index(after: end)...])
+            onCommandFinished?()
         }
         // Show output that can't be part of a marker right away.
         if !pending.contains("\u{1E}") {
-            append(pending, color: Theme.text)
+            append(Runner.stripTerminalCodes(pending), color: Theme.text)
             pending = ""
         }
     }

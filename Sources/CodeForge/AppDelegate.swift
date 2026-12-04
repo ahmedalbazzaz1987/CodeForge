@@ -144,7 +144,7 @@ enum MainMenu {
             refactor.add("Rename…", #selector(WorkspaceWindowController.renameSymbol(_:)), MainMenu.functionKey(NSF2FunctionKey), [])
             refactor.add("Extract Method…", #selector(WorkspaceWindowController.extractMethod(_:)), "m", [.command, .option])
             menu.add("Refactor", nil).submenu = refactor
-            menu.add("Insert Snippet…", #selector(WorkspaceWindowController.showSnippetsManager(_:)))
+            menu.add("Insert Snippet…", #selector(CodeTextView.showSnippetPicker(_:)), "x", [.command, .control])
             let bookmarks = NSMenu(title: "Bookmarks")
             bookmarks.add("Toggle Bookmark", #selector(WorkspaceWindowController.toggleBookmark(_:)), "k", [.command, .control])
             bookmarks.add("Next Bookmark", #selector(WorkspaceWindowController.nextBookmark(_:)), "n", [.command, .control])

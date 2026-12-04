@@ -258,6 +258,11 @@ final class CodeTextView: NSTextView {
         assistant?.textViewRequestedCompletion(self)
     }
 
+    /// Edit ▸ Insert Snippet: pick one of the language's snippets to insert at the caret.
+    @objc func showSnippetPicker(_ sender: Any?) {
+        if let assistant { assistant.textViewRequestedSnippets(self) } else { NSSound.beep() }
+    }
+
     // MARK: Hover and ⌘-click
 
     override func updateTrackingAreas() {

@@ -34,7 +34,9 @@ public struct SearchMatch: Sendable, Equatable {
 }
 
 public enum FileSearch {
-    /// Folders that hold build output, dependencies or tool data rather than the project's own code.
+    /// Folders that hold build output, dependencies or tool data rather than the project's own code. A `vendor`
+    /// folder at the top (Composer, Go, Bundler) is skipped too: Laravel's thousands of library classes filled Class
+    /// View and Find in Files. One deeper in, like Laravel's resources/views/vendor, is the project's own.
     public static let skippedFolders: Set<String> = [".git", ".svn", ".hg", "node_modules", "bin", "obj", ".build", "build", "dist",
                                                       "DerivedData", ".vs", ".idea", "__pycache__", ".venv", "venv", "target", "Pods"]
 
@@ -56,7 +58,9 @@ public enum FileSearch {
         for case let url as URL in enumerator {
             let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey])
             if values?.isDirectory == true {
-                if skippedFolders.contains(url.lastPathComponent) { enumerator.skipDescendants() }
+                if skippedFolders.contains(url.lastPathComponent) || (enumerator.level == 1 && url.lastPathComponent == "vendor") {
+                    enumerator.skipDescendants()
+                }
                 continue
             }
             guard (values?.fileSize ?? 0) < 5_000_000 else { continue }

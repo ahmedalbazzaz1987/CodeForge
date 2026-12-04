@@ -84,6 +84,9 @@ final class LanguageServer {
                     "hover": ["contentFormat": ["plaintext", "markdown"]],
                     "definition": ["linkSupport": true],
                     "references": [:],
+                    // Without this, servers (rust-analyzer…) send flat symbols whose range starts at the attributes or
+                    // doc comments above a declaration, not at its name.
+                    "documentSymbol": ["hierarchicalDocumentSymbolSupport": true],
                     "rename": ["prepareSupport": false],
                     "publishDiagnostics": ["relatedInformation": false],
                     "codeAction": [

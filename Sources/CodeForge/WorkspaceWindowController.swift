@@ -92,6 +92,10 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSS
     private struct Place: Equatable {
         let path: String
         let line: Int
+        /// Where in the line the cursor was, so Navigate Backward returns to it. Places on the same line are the same place.
+        var column = 1
+
+        static func == (a: Place, b: Place) -> Bool { a.path == b.path && a.line == b.line }
     }
     private var untitledCount = 0
     private var isRunning = false
@@ -523,13 +527,29 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSS
             documents.filter { $0.session?.server === server }.forEach(updateCodeLens)
         }
         LanguageServerManager.shared.onDiagnostics = { [weak self] url, diagnostics in
-            self?.liveDiagnostics[url.standardizedFileURL] = diagnostics
-            self?.refreshDiagnostics()
+            guard let self else { return }
+            // A server still finishing with the project just closed can report on its files: those aren't this
+            // project's errors. Keep reports for files in the project folder or open in a tab.
+            let file = url.standardizedFileURL
+            let path = file.resolvingSymlinksInPath().path
+            let isOpen = documents.contains { $0.url?.standardizedFileURL.resolvingSymlinksInPath().path == path }
+            let inProject = workspaceURL.map { path.hasPrefix($0.standardizedFileURL.resolvingSymlinksInPath().path + "/") } ?? false
+            guard isOpen || inProject else { return }
+            liveDiagnostics[file] = diagnostics
+            refreshDiagnostics()
         }
         panel.errors.onOpen = { [weak self] url, diagnostic in self?.open(url, line: diagnostic.line, column: diagnostic.column) }
         git.onOpenFile = { [weak self] in self?.open($0) }
         git.onShowText = { [weak self] title, text, language in self?.openReadOnly(title: title, text: text, languageId: language) }
         git.onMessage = { [weak self] in self?.runStatus.stringValue = $0 }
+        // Pull, a branch switch or a command in the terminal can add or remove files: show them, as on returning
+        // to Kryndev. (Open tabs already follow their files.)
+        git.onFilesChanged = { [weak self] in self?.explorer.reload() }
+        // A command in the terminal can also be git itself (switch, pull, commit): the branch and changes follow.
+        panel.terminal.onCommandFinished = { [weak self] in
+            self?.explorer.reload()
+            self?.git.refresh()
+        }
         git.onStatusChange = { [weak self] status in self?.updateBranchButton(status) }
         toolbox.onInsert = { [weak self] item in
             guard let self, let current, current.textView.isEditable else { return NSSound.beep() }
@@ -1841,7 +1861,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSS
 
     private var currentPlace: Place? {
         guard let current, let url = current.url?.standardizedFileURL else { return nil }
-        return Place(path: url.path, line: current.cursorPosition.line)
+        return Place(path: url.path, line: current.cursorPosition.line, column: current.cursorPosition.column)
     }
 
     /// Remembers where the cursor is before a jump to somewhere else.
@@ -1852,7 +1872,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSS
 
     private func go(to place: Place) {
         isNavigatingHistory = true
-        open(URL(fileURLWithPath: place.path), line: place.line)
+        open(URL(fileURLWithPath: place.path), line: place.line, column: place.column)
         isNavigatingHistory = false
     }
 

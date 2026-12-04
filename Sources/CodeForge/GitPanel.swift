@@ -104,6 +104,8 @@ final class GitChangesView: NSView, NSTableViewDataSource, NSTableViewDelegate, 
     var onOpenFile: ((URL) -> Void)?
     var onStatusChange: ((GitStatus?) -> Void)?
     var onMessage: ((String) -> Void)?
+    /// After a Git command that can change the working folder (pull, branch switch, merge, discard…).
+    var onFilesChanged: (() -> Void)?
 
     private(set) var status: GitStatus?
     private var isRepository = false
@@ -351,6 +353,7 @@ final class GitChangesView: NSView, NSTableViewDataSource, NSTableViewDelegate, 
             busy = false
             if result.succeeded {
                 if let success { onMessage?(success) }
+                onFilesChanged?()
                 then?()
             } else {
                 let text = (result.error.isEmpty ? result.output : result.error).trimmingCharacters(in: .whitespacesAndNewlines)

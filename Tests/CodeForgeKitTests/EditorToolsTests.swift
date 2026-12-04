@@ -10,15 +10,21 @@ final class FindInFilesTests: XCTestCase {
             .write(to: folder.appendingPathComponent("Program.vb"), atomically: true, encoding: .utf8)
         try "total = 1\n".write(to: folder.appendingPathComponent("notes.txt"), atomically: true, encoding: .utf8)
         try "total".write(to: folder.appendingPathComponent("bin/skip.vb"), atomically: true, encoding: .utf8)
+        // Composer's vendor/ at the top is skipped; a vendor folder deeper in is the project's own.
+        try FileManager.default.createDirectory(at: folder.appendingPathComponent("vendor/laravel"), withIntermediateDirectories: true)
+        try "total".write(to: folder.appendingPathComponent("vendor/laravel/skip.php"), atomically: true, encoding: .utf8)
+        try FileManager.default.createDirectory(at: folder.appendingPathComponent("views/vendor"), withIntermediateDirectories: true)
+        try "total".write(to: folder.appendingPathComponent("views/vendor/mail.php"), atomically: true, encoding: .utf8)
 
         let all = FileSearch.search("total", in: folder, options: SearchOptions())
-        XCTAssertEqual(all.count, 3)                                    // bin/ is skipped
+        XCTAssertEqual(all.count, 4)                                    // bin/ and the top vendor/ are skipped
+        XCTAssertTrue(all.contains { $0.url.path.hasSuffix("views/vendor/mail.php") })
         let vb = all.filter { $0.url.pathExtension == "vb" }
         XCTAssertEqual(vb.map(\.line), [3, 4])
         XCTAssertEqual(vb[0].column, 27)
         XCTAssertEqual(vb[0].preview, "        Console.WriteLine(total)")
 
-        XCTAssertEqual(FileSearch.search("total", in: folder, options: SearchOptions(wholeWord: true)).count, 2)
+        XCTAssertEqual(FileSearch.search("total", in: folder, options: SearchOptions(wholeWord: true)).count, 3)
         XCTAssertEqual(FileSearch.search("TOTAL", in: folder, options: SearchOptions(matchCase: true)).count, 0)
         XCTAssertEqual(FileSearch.search("total", in: folder, options: SearchOptions(fileTypes: "*.vb")).count, 2)
         XCTAssertEqual(FileSearch.search(#"Dim (\w+)"#, in: folder, options: SearchOptions(regularExpression: true)).count, 1)

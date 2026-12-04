@@ -70,9 +70,14 @@ public enum BuildSystem {
            let manifest = try? String(contentsOf: folder.appendingPathComponent("package.json"), encoding: .utf8), manifest.contains("\"test\"") {
             return "npm test"
         }
+        // Laravel runs PHPUnit through artisan; other PHP projects through Composer's phpunit.
+        // --without-tty: Kryndev's Output isn't a terminal, and artisan's PHPUnit failed to start asking for one.
+        if names.contains("artisan"), names.contains("composer.json") { return "php artisan test --without-tty" }
+        if names.contains("phpunit.xml") || names.contains("phpunit.xml.dist") { return "vendor/bin/phpunit" }
         let pythonTests = names.contains("tests") || names.contains("test") || names.contains("pytest.ini")
             || names.contains(where: { $0.hasPrefix("test_") && $0.hasSuffix(".py") })
-        if pythonTests { return "python3 -m pytest 2>/dev/null || python3 -m unittest discover -v" }
+        // pytest when it's installed, otherwise unittest. Not "pytest || unittest": failing tests would run twice.
+        if pythonTests { return "if python3 -c 'import pytest' 2>/dev/null; then python3 -m pytest; else python3 -m unittest discover -v; fi" }
         if names.contains("Makefile"), let makefile = try? String(contentsOf: folder.appendingPathComponent("Makefile"), encoding: .utf8),
            makefile.range(of: #"(?m)^test:"#, options: .regularExpression) != nil {
             return "make test"

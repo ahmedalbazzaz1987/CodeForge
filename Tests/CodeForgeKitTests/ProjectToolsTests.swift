@@ -23,7 +23,11 @@ final class ProjectToolsTests: XCTestCase {
         }
         XCTAssertEqual(BuildSystem.testCommand(in: try folder(["App.vbproj": ""])), "dotnet test")
         XCTAssertEqual(BuildSystem.testCommand(in: try folder(["Package.swift": ""])), "swift test")
-        XCTAssertEqual(BuildSystem.testCommand(in: try folder(["test_math.py": ""]))?.hasPrefix("python3 -m pytest"), true)
+        let python = try XCTUnwrap(BuildSystem.testCommand(in: try folder(["test_math.py": ""])))
+        XCTAssertTrue(python.contains("python3 -m pytest") && python.contains("python3 -m unittest"))
+        XCTAssertFalse(python.contains("||"), "failing tests would run a second time under unittest")
+        XCTAssertEqual(BuildSystem.testCommand(in: try folder(["artisan": "", "composer.json": "{}", "phpunit.xml": ""])), "php artisan test --without-tty")
+        XCTAssertEqual(BuildSystem.testCommand(in: try folder(["composer.json": "{}", "phpunit.xml.dist": ""])), "vendor/bin/phpunit")
         XCTAssertNil(BuildSystem.testCommand(in: try folder(["main.py": ""])))
     }
 
