@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.14.9
+
+- Extract Method passes variables used only inside interpolated strings (f"{radius}", $"{name}", `${count}`,
+  "\(count)"), which it left out, so the new method failed with "name is not defined".
+- Extract Method no longer takes the next line when the selection only reaches into its indentation (Home, then
+  Shift+Down): selecting the lines before a `return` said the selection returned from the method.
+
 ## 0.14.8
 
 - Git Changes after a merge conflict: conflicted files get their own Merge Changes section with a Mark Resolved (✓)
