@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.14.6
+
+- The debugger's variables list isn't empty in top-level code any more (a Swift main.swift, a script): when a frame has
+  no local variables, it shows the program's globals, as Xcode does.
+
 ## 0.14.5
 
 - Running a query that returns fewer rows than the previous one no longer makes Kryndev quit (Query Results redrew the
