@@ -8,6 +8,8 @@ final class StartPage: NSView {
     var onOpen: (() -> Void)?
     var onClone: (() -> Void)?
     var onNewFile: (() -> Void)?
+    /// The project open now: marked in the list, with a line saying where its files are.
+    var openFolder: URL?
     private let recentList = NSStackView()
 
     override init(frame: NSRect) {
@@ -102,10 +104,19 @@ final class StartPage: NSView {
             none.textColor = .secondaryLabelColor
             recentList.addArrangedSubview(none)
         }
+        // Opening a project shows its files in the Explorer, not here: say where to look (opened from this list, the page
+        // stayed the same and it looked as if nothing happened).
+        if let openFolder {
+            let open = NSTextField(wrappingLabelWithString: "\(openFolder.lastPathComponent) is open. Pick a file in the Explorer, or open another project.")
+            open.textColor = .secondaryLabelColor
+            recentList.addArrangedSubview(open)
+            open.widthAnchor.constraint(equalTo: recentList.widthAnchor).isActive = true
+        }
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         for url in recents.prefix(14) {
             let path = url.deletingLastPathComponent().path.replacingOccurrences(of: home, with: "~")
-            let row = RecentRow(url: url, path: path) { [weak self] in self?.onOpenRecent?(url) }
+            let isOpen = openFolder?.standardizedFileURL.path == url.standardizedFileURL.path
+            let row = RecentRow(url: url, path: path, isOpen: isOpen) { [weak self] in self?.onOpenRecent?(url) }
             recentList.addArrangedSubview(row)
             row.widthAnchor.constraint(equalTo: recentList.widthAnchor).isActive = true
         }
@@ -143,7 +154,8 @@ private class HoverControl: NSView {
     override func mouseEntered(with event: NSEvent) { hovering = true }
     override func mouseExited(with event: NSEvent) { hovering = false }
     override func mouseUp(with event: NSEvent) {
-        if bounds.contains(convert(event.locationInWindow, from: nil)) { action() }
+        // One click acts. A recent project then moves to the top, so a double-click's second click would open another.
+        if event.clickCount <= 1, bounds.contains(convert(event.locationInWindow, from: nil)) { action() }
     }
     override func resetCursorRects() { addCursorRect(bounds, cursor: .pointingHand) }
 
@@ -201,11 +213,11 @@ private final class ActionTile: HoverControl {
 }
 
 private final class RecentRow: HoverControl {
-    init(url: URL, path: String, action: @escaping () -> Void) {
+    init(url: URL, path: String, isOpen: Bool = false, action: @escaping () -> Void) {
         super.init(action: action)
         let icon = NSImageView(image: NSWorkspace.shared.icon(forFile: url.path))
         icon.image?.size = NSSize(width: 24, height: 24)
-        let name = NSTextField(labelWithString: url.lastPathComponent)
+        let name = NSTextField(labelWithString: url.lastPathComponent + (isOpen ? "   (open)" : ""))
         name.font = .systemFont(ofSize: 13, weight: .medium)
         let location = NSTextField(labelWithString: path)
         location.font = .systemFont(ofSize: 11)

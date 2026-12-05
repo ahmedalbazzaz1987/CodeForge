@@ -650,6 +650,8 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSS
             NSDocumentController.shared.noteNewRecentDocumentURL(url)
             if explorerPane.isHidden { toggleExplorer(nil) }
         }
+        startPage.openFolder = url
+        if current == nil { startPage.reload() }
         refreshChrome()
         saveSession()
     }
