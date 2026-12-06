@@ -5,6 +5,8 @@
 - Open recent on the Start Page shows what happened: the project you pick is marked "(open)", with a line pointing to the
   Explorer. It opened before, but the page stayed the same, as if the click did nothing. One click opens it; a
   double-click no longer opens the project that moved under the mouse.
+- Git runs with its own, empty input instead of Kryndev's, as on Windows (where it hung when Kryndev was started from a
+  console).
 
 ## 0.14.10
 

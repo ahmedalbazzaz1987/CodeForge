@@ -25,6 +25,8 @@ enum Git {
         environment["GIT_TERMINAL_PROMPT"] = "0"   // fail instead of waiting for a password nobody can type
         environment["GIT_OPTIONAL_LOCKS"] = "0"
         process.environment = environment
+        // Git gets its own, empty input rather than Kryndev's (on Windows, git inherited a console's input and hung).
+        process.standardInput = FileHandle.nullDevice
         let output = Pipe(), errors = Pipe()
         process.standardOutput = output
         process.standardError = errors
