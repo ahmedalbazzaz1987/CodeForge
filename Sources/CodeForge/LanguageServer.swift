@@ -177,6 +177,10 @@ final class LanguageServer {
                 var result: Any = NSNull()
                 if method == "workspace/configuration", let items = (message["params"] as? [String: Any])?["items"] as? [Any] {
                     result = Array(repeating: NSNull(), count: items.count)
+                } else if method == "workspace/workspaceFolders" {
+                    // The project folder, as in `initialize`. Perl Navigator asks this to find the project's lib/ folder:
+                    // with no answer it couldn't go to a sub defined in another file.
+                    result = [["uri": root.absoluteString, "name": root.lastPathComponent]]
                 } else if method == "workspace/applyEdit", let edit = (message["params"] as? [String: Any])?["edit"] {
                     // Code actions that run a command send their changes back this way.
                     LanguageServerManager.shared.onApplyEdit?(LanguageSession.workspaceEdits(edit))

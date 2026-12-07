@@ -106,4 +106,18 @@ final class PerlTests: XCTestCase {
         XCTAssertEqual(foreach.expanded(indent: "").text, "foreach my $item (@items) {\n    \n}")
         XCTAssertEqual(LanguageServerSpecs.spec(forLanguage: "perl")?.npmPackages, ["perlnavigator-server"])
     }
+
+    func testGoToDefinitionFromTheIndex() {
+        // Perl Navigator finds nothing for subs in another file; Kryndev's own index (Class View's) does.
+        let module = URL(fileURLWithPath: "/p/lib/Shapes.pm")
+        let symbols = SymbolParser.symbols(in: "package Shapes;\n\nsub new { return bless {}, shift }\n\nsub circle_area {\n    return 1;\n}\n\nsub describe { 'shape' }\n1;\n",
+                                           languageId: "perl", url: module)
+        let script = "use Shapes;\nmy $a = Shapes::circle_area(2);\nmy $s = Shapes->new;\nprint $s->describe;\n"
+        func definition(of word: String) -> (url: URL?, line: Int)? {
+            BasicIntelliSense.definition(at: (script as NSString).range(of: word).location + 1, text: script, languageId: "perl", symbols: symbols)
+        }
+        XCTAssertEqual(definition(of: "circle_area")?.url, module)
+        XCTAssertEqual(definition(of: "circle_area")?.line, 5)
+        XCTAssertEqual(definition(of: "describe")?.line, 9)
+    }
 }

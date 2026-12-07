@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.14.13
+
+- Go to Definition (F12) falls back to Kryndev's own index of the project (the one behind Class View) when the language
+  server finds nothing. Perl Navigator doesn't find a sub defined in another file of the project (`Shapes::circle_area`
+  in `lib/Shapes.pm`); it does now, and so does any other language whose server misses one.
+- Language servers that ask which folder the project is (`workspace/workspaceFolders`) get the answer they got when
+  starting, instead of none.
+
 ## 0.14.12
 
 - Perl: syntax colors (variables such as `$name`, `@list`, `%hash` and `$#list`), Start (⌘R) runs `perl`, Perl errors

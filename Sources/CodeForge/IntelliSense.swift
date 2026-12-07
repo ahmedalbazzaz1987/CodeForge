@@ -679,21 +679,21 @@ final class IntelliSense: CodeTextViewAssistant {
 
     func textView(_ textView: CodeTextView, goToDefinitionAt index: Int) {
         guard let document = document(textView) else { return }
-        guard let session = document.session else {
+        // Kryndev's own index of the project (the one behind Class View).
+        let fromIndex = { [weak self] in
             let symbols = ProjectIndex.shared.symbols(including: document)
             guard let found = BasicIntelliSense.definition(at: index, text: textView.string, languageId: document.language.id, symbols: symbols),
                   let url = found.url ?? document.url else {
-                onStatus?("No definition found")
-                return NSSound.beep()
-            }
-            onOpenLocation?(url, found.line, nil)
-            return
-        }
-        session.definition(at: index) { [weak self] locations in
-            guard let location = locations.first else {
                 self?.onStatus?("No definition found")
                 return NSSound.beep()
             }
+            self?.onOpenLocation?(url, found.line, nil)
+        }
+        guard let session = document.session else { return fromIndex() }
+        session.definition(at: index) { [weak self] locations in
+            // A server that finds nothing isn't the last word: Perl Navigator doesn't find subs in the project's other
+            // files (lib/Shapes.pm), which the index has.
+            guard let location = locations.first else { return fromIndex() }
             self?.onOpenLocation?(location.url, location.line, location.column)
         }
     }
