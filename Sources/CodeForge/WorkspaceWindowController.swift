@@ -2077,7 +2077,8 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSS
             document.textView.lenses = [:]
             return
         }
-        let countsReferences = session.server.spec.id != "sourcekit-lsp" || workspaceURL.map { FileManager.default.fileExists(atPath: $0.appendingPathComponent(".build").path) } == true
+        let countsReferences = session.server.findsReferences
+            && (session.server.spec.id != "sourcekit-lsp" || workspaceURL.map { FileManager.default.fileExists(atPath: $0.appendingPathComponent(".build").path) } == true)
         session.symbols { [weak document] symbols in
             guard let document, !document.isDirty else { return }
             let symbols = Array(symbols.prefix(60))

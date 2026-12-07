@@ -16,6 +16,8 @@ final class LanguageServer {
     private(set) var triggerCharacters: Set<String> = ["."]
     /// The server waits to be asked for diagnostics (`textDocument/diagnostic`) instead of publishing them.
     private(set) var pullsDiagnostics = false
+    /// The server can find references (Perl Navigator can't: asked anyway, it said "0 references" above every sub).
+    private(set) var findsReferences = true
     private(set) var resolvesCodeActions = false
     /// Characters that open (or move along) Parameter Info; nil if the server has no signature help.
     private(set) var signatureTriggerCharacters: Set<String>?
@@ -108,6 +110,7 @@ final class LanguageServer {
                 triggerCharacters = Set(characters.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
             }
             pullsDiagnostics = capabilities?["diagnosticProvider"] != nil
+            findsReferences = capabilities.map { ($0["referencesProvider"] as? Bool) ?? ($0["referencesProvider"] != nil) } ?? true
             resolvesCodeActions = (capabilities?["codeActionProvider"] as? [String: Any])?["resolveProvider"] as? Bool ?? false
             resolvesCompletions = (capabilities?["completionProvider"] as? [String: Any])?["resolveProvider"] as? Bool ?? false
             if let signatureHelp = capabilities?["signatureHelpProvider"] as? [String: Any] {

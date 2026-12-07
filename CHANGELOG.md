@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14.14
+
+- CodeLens no longer says "0 references" above every Perl sub: Perl Navigator can't find references, so Kryndev doesn't ask
+  it. Find All References (⇧F12) in Perl searches the project's files for the name instead (as for languages without a
+  language server), and the same goes for any server that can't find references.
+
 ## 0.14.13
 
 - Go to Definition (F12) falls back to Kryndev's own index of the project (the one behind Class View) when the language

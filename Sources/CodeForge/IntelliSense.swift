@@ -704,7 +704,7 @@ final class IntelliSense: CodeTextViewAssistant {
         let index = textView.selectedRange().location
         guard let range = wordRange(in: ns, at: index) else { return NSSound.beep() }
         let word = ns.substring(with: range)
-        if let session = document.session {
+        if let session = document.session, session.server.findsReferences {
             session.references(at: index) { [weak self] in self?.onReferences?(word, $0) }
             return
         }
