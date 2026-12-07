@@ -190,6 +190,21 @@ public enum Languages {
             runCommand: "ruby {file}", installHint: "Install Ruby with `brew install ruby`."
         ),
         Language(
+            id: "perl", name: "Perl", extensions: ["pl", "pm", "t", "cgi"], fileNames: ["cpanfile"],
+            lineComments: ["#"], blockComment: ("=pod", "=cut"),
+            keywords: """
+                __DATA__ __END__ __FILE__ __LINE__ __PACKAGE__ and bless chomp chop close continue defined delete die do \
+                each else elsif eq eval exists exit for foreach ge grep gt if join keys last le local lt map my ne next \
+                no not open or our package pop print printf push qw redo ref require return reverse say scalar shift sort \
+                splice split sprintf state sub undef unless unshift until use values wantarray warn while xor
+                """,
+            capitalizedTypes: false,
+            // Variables: $name, @list, %hash, $#list, ${…}, $_ and the other punctuation variables. `$#list` starts with `$`,
+            // so it's a variable, not a comment.
+            patterns: [(#"(?:\$#?|[@%])(?:[A-Za-z_]\w*(?:::\w+)*|\{[^}\n]*\}|[0-9!@&/\\,.;])"#, .attribute)],
+            runCommand: "perl {file}", installHint: "Perl comes with macOS. A newer one: `brew install perl`."
+        ),
+        Language(
             id: "php", name: "PHP", extensions: ["php"],
             lineComments: ["//", "#"], blockComment: ("/*", "*/"),
             keywords: """
@@ -299,7 +314,7 @@ public enum Languages {
         let ext = (fileName as NSString).pathExtension.lowercased()
         if !ext.isEmpty, let match = all.first(where: { $0.extensions.contains(ext) }) { return match }
         if let line = firstLine, line.hasPrefix("#!") {
-            let interpreters: [(String, String)] = [("python", "python"), ("node", "javascript"), ("ruby", "ruby"), ("php", "php"), ("sh", "shell")]
+            let interpreters: [(String, String)] = [("python", "python"), ("node", "javascript"), ("ruby", "ruby"), ("perl", "perl"), ("php", "php"), ("sh", "shell")]
             if let (_, id) = interpreters.first(where: { line.contains($0.0) }) { return language(id: id) ?? plainText }
         }
         return plainText

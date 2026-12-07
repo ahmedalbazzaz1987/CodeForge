@@ -112,6 +112,7 @@ public enum ToolRequirement {
         case "python3": "Python"
         case "kotlinc": "Kotlin"
         case "ruby": "Ruby"
+        case "perl": "Perl"
         case "php": "PHP"
         case "lua": "Lua"
         case "clang", "clang++": "The C and C++ compiler"

@@ -37,7 +37,7 @@ Releases.
   Worker Service, .NET MAUI, Avalonia desktop apps with XAML, xUnit/MSTest/NUnit tests, console and class libraries),
   Build and Start with `dotnet`, MSBuild errors in the Error List, C# IntelliSense, VB.NET IntelliSense, and debugging.
 - **Many languages.** Syntax highlighting for Swift, Python, JavaScript, TypeScript, C, C++, Objective-C, Java, Kotlin,
-  C#, VB.NET, F#, Razor, Go, Rust, Ruby, PHP, Shell, Lua, SQL, HTML/XML, CSS, JSON, YAML, TOML, Markdown, Makefile and Dockerfile.
+  C#, VB.NET, F#, Razor, Go, Rust, Ruby, Perl, PHP, Shell, Lua, SQL, HTML/XML, CSS, JSON, YAML, TOML, Markdown, Makefile and Dockerfile.
 - **IntelliSense.** Completions, quick info on hover, Go to Definition (F12 / ⌘-click), Find All References (⇧F12),
   Rename (F2) and live error squiggles, powered by standard language servers. VB.NET, which has no language server, gets
   Kryndev's own IntelliSense: member lists from your project and common .NET classes, hover info and Go to Definition.
@@ -189,7 +189,7 @@ rows, or click the query button to open a SQL tab and run it with **Tools ▸ Ex
 | Swift | `swift file.swift` |
 | Java / Kotlin / C# | `java File.java` / `kotlinc` + `java -jar` / `dotnet run file.cs` |
 | Go / Rust | `go run file.go` / `rustc` then run |
-| Ruby, PHP, Lua, Shell | `ruby`, `php`, `lua`, `zsh` |
+| Ruby, Perl, PHP, Lua, Shell | `ruby`, `perl`, `php`, `lua`, `zsh` |
 | SQL | `sqlite3` (in memory) |
 | HTML, Markdown | opened in your default app |
 

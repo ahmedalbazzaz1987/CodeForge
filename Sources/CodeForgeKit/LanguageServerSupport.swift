@@ -124,6 +124,9 @@ public enum LanguageServerSpecs {
                            installHint: "Install it with: brew install gopls"),
         LanguageServerSpec(id: "rust-analyzer", name: "rust-analyzer", languages: ["rust"], executables: ["rust-analyzer"],
                            installHint: "Install it with: brew install rust-analyzer"),
+        LanguageServerSpec(id: "perlnavigator", name: "Perl Navigator", languages: ["perl"], executables: ["perlnavigator"],
+                           arguments: ["--stdio"], npmPackages: ["perlnavigator-server"],
+                           installHint: "Kryndev can install it for you (needs Node.js: brew install node)."),
         // Eclipse's Java server keeps its index in a folder named after the project folder it starts in.
         LanguageServerSpec(id: "jdtls", name: "Eclipse JDT LS", languages: ["java"], executables: ["jdtls"],
                            installHint: "Install it with: brew install jdtls"),

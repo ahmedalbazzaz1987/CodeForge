@@ -74,6 +74,11 @@ public enum BuildSystem {
         // --without-tty: Kryndev's Output isn't a terminal, and artisan's PHPUnit failed to start asking for one.
         if names.contains("artisan"), names.contains("composer.json") { return "php artisan test --without-tty" }
         if names.contains("phpunit.xml") || names.contains("phpunit.xml.dist") { return "vendor/bin/phpunit" }
+        // Perl: test scripts (.t) in t/, run with prove; -l finds the project's own modules in lib/.
+        if names.contains("t"), let tests = try? fm.contentsOfDirectory(atPath: folder.appendingPathComponent("t").path),
+           tests.contains(where: { $0.hasSuffix(".t") }) {
+            return "prove -lv t"
+        }
         let pythonTests = names.contains("tests") || names.contains("test") || names.contains("pytest.ini")
             || names.contains(where: { $0.hasPrefix("test_") && $0.hasSuffix(".py") })
         // pytest when it's installed, otherwise unittest. Not "pytest || unittest": failing tests would run twice.

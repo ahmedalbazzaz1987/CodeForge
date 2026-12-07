@@ -41,7 +41,8 @@ public struct Diagnostic: Equatable, Hashable, Sendable {
 /// Reads compiler and runtime error formats from plain output:
 /// clang/gcc/swiftc/go/javac/ruby (`file:line:col: error: message`), TypeScript (`file(line,col): error …`),
 /// Rust (`error: …` then `--> file:line:col`), Python tracebacks, Node.js stack traces, and .NET unhandled exceptions and
-/// failed tests (at the first stack frame that has a file and line: your code, not the framework's).
+/// failed tests (at the first stack frame that has a file and line: your code, not the framework's), and Perl
+/// (`message at file.pl line 3.`, and prove's `Failed test` followed by `at t/file.t line 3.`).
 public enum DiagnosticParser {
     private static func regex(_ pattern: String) -> NSRegularExpression {
         try! NSRegularExpression(pattern: pattern, options: [.anchorsMatchLines])
@@ -57,6 +58,8 @@ public enum DiagnosticParser {
     private static let exceptionLine = regex(#"^([A-Za-z_][\w.]*(?:Error|Exception|Warning|Interrupt|Exit)(?::.*)?)$"#)
     private static let dotnetUnhandled = regex(#"^Unhandled exception\. (.+)$"#)
     private static let dotnetFailedTest = regex(#"^\s*Failed (\S+) \["#)
+    private static let perl = regex(#"^#?\s*(.*?)\s*\bat (\S+\.(?:pl|pm|t|cgi)) line (\d+)(.*)$"#)
+    private static let perlFailedTest = regex(#"^#\s+Failed test\s*(.*?)\s*$"#)
     private static let dotnetFrame = regex(#"^\s+at .+ in (.+):line (\d+)\s*$"#)
 
     public static func parse(_ output: String) -> [Diagnostic] {
@@ -70,6 +73,7 @@ public enum DiagnosticParser {
         var pendingFrame: (file: String, line: Int)?   // last Python/Node location, waiting for its exception line
         var pendingDotNet: String?                     // a .NET exception or failed test, waiting for its first frame with a file
         var testMessageNext = false
+        var perlTest: String?                          // prove's "Failed test 'name'", waiting for its "at file line N."
 
         for rawLine in output.components(separatedBy: "\n") {
             let line = rawLine.trimmingCharacters(in: CharacterSet(charactersIn: "\r"))
@@ -100,6 +104,27 @@ public enum DiagnosticParser {
             if let message = pendingDotNet, let match = dotnetFrame.firstMatch(in: line, range: all) {
                 add(Diagnostic(severity: .error, message: message, file: group(match, 1)!, line: Int(group(match, 2)!)!))
                 pendingDotNet = nil
+                continue
+            }
+            if let match = perlFailedTest.firstMatch(in: line, range: all) {
+                let name = group(match, 1)!.trimmingCharacters(in: CharacterSet(charactersIn: "'\""))
+                if let at = perl.firstMatch(in: line, range: all), name.hasPrefix("at ") {   // an unnamed test: one line
+                    add(Diagnostic(severity: .error, message: "Test failed", file: group(at, 2)!, line: Int(group(at, 3)!)!))
+                    continue
+                }
+                perlTest = name.isEmpty ? "Test failed" : "Test failed: " + name
+                continue
+            }
+            if let match = perl.firstMatch(in: line, range: all) {
+                // "syntax error at hello.pl line 3, near "x"" → "syntax error, near "x""; a bare "at t/a.t line 5." ends a failed test.
+                let rest = group(match, 4)!.trimmingCharacters(in: CharacterSet(charactersIn: " .")),
+                    said = group(match, 1)!
+                let message = perlTest ?? (said + (rest.isEmpty ? "" : (rest.hasPrefix(",") ? rest : " " + rest)))
+                perlTest = nil
+                if !message.isEmpty {
+                    let warning = ["Use of uninitialized", "Useless use", "Name \"", "Scalar value", "Possible "].contains { said.hasPrefix($0) }
+                    add(Diagnostic(severity: warning ? .warning : .error, message: message, file: group(match, 2)!, line: Int(group(match, 3)!)!))
+                }
                 continue
             }
             if let match = rustHeader.firstMatch(in: line, range: all) {

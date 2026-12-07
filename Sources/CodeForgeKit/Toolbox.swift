@@ -57,6 +57,7 @@ public enum ToolboxCatalog {
         case "objc": [objc, c]
         case "kotlin": [kotlin]
         case "ruby": [ruby]
+        case "perl": [perl]
         case "shell": [shell]
         case "lua": [lua]
         default: []
@@ -303,6 +304,17 @@ public enum ToolboxCatalog {
         ToolboxItem("each", "repeat", "$0items.each do |item|\nend"),
         ToolboxItem("begin…rescue", "exclamationmark.shield", "begin\n  $0\nrescue StandardError => e\n  puts e.message\nend"),
         ToolboxItem("puts", "text.alignleft", "puts \"$0\""),
+    ])
+
+    static let perl = ToolboxGroup(name: "Perl Snippets", items: [
+        ToolboxItem("Script", "play", "#!/usr/bin/env perl\nuse strict;\nuse warnings;\n\n$0"),
+        ToolboxItem("sub", "f.square", "sub $0name {\n    my (@args) = @_;\n}"),
+        ToolboxItem("if", "arrow.triangle.branch", "if ($0condition) {\n}"),
+        ToolboxItem("foreach", "repeat", "foreach my $item (@items) {\n    $0\n}"),
+        ToolboxItem("Hash", "list.bullet.rectangle", "my %$0hash = (\n    key => 'value',\n);"),
+        ToolboxItem("Read a file", "doc.text", "open(my $fh, '<', 'file.txt') or die \"Can't open: $!\";\nwhile (my $line = <$fh>) {\n    chomp $line;\n    $0\n}\nclose($fh);"),
+        ToolboxItem("eval…die", "exclamationmark.shield", "eval {\n    $0\n    1;\n} or do {\n    warn \"Failed: $@\";\n};"),
+        ToolboxItem("print", "text.alignleft", "print \"$0\\n\";"),
     ])
 
     static let shell = ToolboxGroup(name: "Shell Snippets", items: [

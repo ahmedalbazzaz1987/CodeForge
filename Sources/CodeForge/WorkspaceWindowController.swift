@@ -1617,7 +1617,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSS
         if isDotNetProject, projectRunPlan != nil || ["csharp", "vb", "fsharp", "razor"].contains(current?.language.id ?? "") {
             return startDotNetDebugging()
         }
-        if let language = current?.language.id, ["javascript", "typescript", "ruby", "php", "shell", "java", "kotlin", "lua"].contains(language), buildPlan()?.program == nil {
+        if let language = current?.language.id, ["javascript", "typescript", "ruby", "perl", "php", "shell", "java", "kotlin", "lua"].contains(language), buildPlan()?.program == nil {
             return Prompt.show("Debugging isn't available for \(current!.language.name) yet",
                                message: "Kryndev debugs Python, .NET (C#, VB.NET, F#) and compiled programs (C, C++, Objective-C, Swift, Rust and Go). Use Start (⌘R) to run this file.")
         }

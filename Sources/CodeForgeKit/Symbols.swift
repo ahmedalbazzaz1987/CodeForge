@@ -68,7 +68,7 @@ public struct CodeSymbol: Sendable, Equatable {
 
 public enum SymbolParser {
     public static func supports(languageId: String) -> Bool {
-        ["vb", "csharp", "python", "javascript", "typescript", "swift", "java", "kotlin", "go", "rust", "cpp", "c", "objc", "php", "fsharp"].contains(languageId)
+        ["vb", "csharp", "python", "javascript", "typescript", "swift", "java", "kotlin", "go", "rust", "cpp", "c", "objc", "php", "fsharp", "perl"].contains(languageId)
     }
 
     public static func symbols(in text: String, languageId: String, url: URL? = nil) -> [CodeSymbol] {
@@ -255,6 +255,7 @@ private struct BraceParser {
         case "kotlin": #"^(?:(?:public|private|internal|protected|open|abstract|data|sealed|enum|inner|annotation)\s+)*(class|interface|object)\s+(\w+)"#
         case "javascript", "typescript": #"^(?:export\s+)?(?:default\s+)?(?:declare\s+)?(?:abstract\s+)?(class|interface|enum|namespace)\s+(\w+)"#
         case "php": #"^(?:(?:abstract|final)\s+)?(class|interface|trait|enum)\s+(\w+)"#
+        case "perl": #"^(package)\s+([\w:]+)\s*\{"#
         case "cpp", "c", "objc": #"^(?:typedef\s+)?(class|struct|enum|union|namespace|@interface|@implementation|@protocol)\s+(\w+)(?!\s*;)"#
         default: #"^(?:(?:public|private|protected|internal|static|abstract|sealed|partial|readonly|ref|unsafe|file|final|new)\s+)*(class|struct|interface|enum|record(?:\s+struct|\s+class)?|namespace)\s+([\w.]+)"#
         }
@@ -267,6 +268,7 @@ private struct BraceParser {
         case "rust": #"^(?:pub(?:\([^)]*\))?\s+)?(?:const\s+|async\s+|unsafe\s+|extern\s+"C"\s+)*fn\s+(\w+)"#
         case "kotlin": #"^(?:(?:public|private|internal|protected|open|override|abstract|suspend|inline|operator)\s+)*fun\s+(?:<[^>]*>\s*)?(?:[\w.]+\.)?(\w+)"#
         case "php": #"^(?:(?:public|private|protected|static|abstract|final)\s+)*function\s+(\w+)"#
+        case "perl": #"^sub\s+(\w+)"#
         case "javascript", "typescript":
             #"^(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:function\s*\*?\s*(\w+)|(?:const|let|var)\s+(\w+)\s*=\s*(?:async\s+)?(?:function\b|\([^)]*\)\s*(?::[^=]+)?=>|\w+\s*=>)|(?:(?:public|private|protected|static|readonly|async|get|set|override)\s+)*(?!(?:if|for|while|switch|catch|return|function|new|else)\b)(\w+)\s*\([^)]*\)\s*(?::\s*[^{;]+)?\{)"#
         default:
@@ -319,6 +321,15 @@ private struct BraceParser {
                                          signature: SymbolParser.trimmed(original[index]), type: type, isShared: isShared, line: index + 1, url: url))
             }
             let range = NSRange(location: 0, length: (text as NSString).length)
+            // Perl's `package Name;` runs to the next package or the end of the file: the subs after it are its methods.
+            if languageId == "perl", atTypeLevel, let match = text.range(of: #"^package\s+[\w:]+\s*;"#, options: .regularExpression) {
+                let name = text[match].dropFirst("package".count).trimmingCharacters(in: CharacterSet(charactersIn: " \t;"))
+                scopes.removeAll { $0.depth == depth && $0.kind == .class }
+                result.append(CodeSymbol(name: name, kind: .class, container: nil, namespace: nil, signature: SymbolParser.trimmed(original[index]),
+                                         type: nil, isShared: false, line: index + 1, url: url))
+                scopes.append((name, .class, depth))
+                continue
+            }
             if atTypeLevel, let match = typeRegex.firstMatch(in: text, range: range) {
                 var keyword = (text as NSString).substring(with: match.range(at: 1))
                 var name = (text as NSString).substring(with: match.range(at: 2))
@@ -356,6 +367,7 @@ private struct BraceParser {
                 if languageId == "swift", groups.first == "init" { name = "init" }
                 if name.hasPrefix("func ") { name = String(name.dropFirst(5)) }
                 let isConstructor = name == typeScope?.name || name == "init" || name == "constructor" || name == "__construct"
+                    || (languageId == "perl" && name == "new" && typeScope != nil)
                 let kind: CodeSymbol.Kind = isConstructor ? .constructor : (typeScope == nil ? .function : .method)
                 add(name, kind, type: returnType(text, name: name))
                 if opens > closes { bodyDepth = depth } else if opens == 0, !text.hasSuffix(";"), !text.contains("=>"),
@@ -379,6 +391,8 @@ private struct BraceParser {
             return (1..<match.numberOfRanges).map { match.range(at: $0).location == NSNotFound ? "" : (text as NSString).substring(with: match.range(at: $0)) }
         }
         switch languageId {
+        case "perl":
+            return nil   // `use strict;` isn't a field
         case "swift", "kotlin":
             guard let m = first(#"^(?:(?:@\w+(?:\([^)]*\))?|public|private|fileprivate|internal|open|static|class|lazy|weak|unowned|final|override|nonisolated|const|lateinit)\s+)*(?:let|var|val)\s+(\w+)(?:\s*:\s*([^={]+))?"#) else { return nil }
             return (m[0], m[1].isEmpty ? nil : m[1].trimmingCharacters(in: .whitespaces), text.contains("{"))
@@ -407,7 +421,7 @@ private struct BraceParser {
         case "kotlin", "typescript":
             return text.range(of: #"\)\s*:\s*([^{=]+)"#, options: .regularExpression)
                 .map { String(text[$0]).replacingOccurrences(of: #"^\)\s*:\s*"#, with: "", options: .regularExpression).trimmingCharacters(in: .whitespaces) }
-        case "go", "javascript", "php":
+        case "go", "javascript", "php", "perl":
             return nil
         default:
             // `public static int Add(` → "int"

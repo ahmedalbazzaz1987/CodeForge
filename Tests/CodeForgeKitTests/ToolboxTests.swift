@@ -15,7 +15,7 @@ final class ToolboxTests: XCTestCase {
         XCTAssertEqual(ToolboxCatalog.groups(forLanguage: "vb").first?.name, "VB.NET Snippets")
         XCTAssertTrue(ToolboxCatalog.groups(forLanguage: "markdown").isEmpty)
         // Every language you write programs in has a Toolbox; only data files (Markdown, JSON…) have none.
-        for language in ["php", "sql", "fsharp", "objc", "kotlin", "ruby", "shell", "lua"] {
+        for language in ["php", "sql", "fsharp", "objc", "kotlin", "ruby", "perl", "shell", "lua"] {
             XCTAssertFalse(ToolboxCatalog.groups(forLanguage: language).isEmpty, language)
         }
         XCTAssertEqual(ToolboxCatalog.groups(forLanguage: "php").map(\.name), ["PHP Snippets", "Laravel"])

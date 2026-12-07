@@ -94,7 +94,7 @@ public enum BuiltInSnippets {
         CodeSnippet(id: "builtin.\(language).\(shortcut)", title: title, shortcut: shortcut, languageId: language, body: body, isBuiltIn: true)
     }
 
-    public static let all: [CodeSnippet] = vb + csharp + python + javascript + typescript + swift + html + c + cpp + java + go + rust + fsharp
+    public static let all: [CodeSnippet] = vb + csharp + python + javascript + typescript + swift + html + c + cpp + java + go + rust + fsharp + perl
 
     static let c: [CodeSnippet] = [
         make("c", "main", "main", "#include <stdio.h>\n\nint main(void) {\n    $0\n    return 0;\n}"),
@@ -146,6 +146,15 @@ public enum BuiltInSnippets {
         make("rust", "struct", "Struct", "struct ${1:Name} {\n    ${2:id}: ${3:u32},\n}$0"),
         make("rust", "match", "match", "match ${1:value} {\n    Some(${2:item}) => {}\n    None => {}\n}$0"),
         make("rust", "pl", "println!", "println!(\"{}\", $1);$0"),
+    ]
+
+    static let perl: [CodeSnippet] = [
+        make("perl", "script", "Script", "#!/usr/bin/env perl\nuse strict;\nuse warnings;\n\n$0"),
+        make("perl", "sub", "Subroutine", "sub ${1:name} {\n    my (${2:$arg}) = @_;\n    $0\n}"),
+        make("perl", "foreach", "foreach", "foreach my ${1:$item} (${2:@items}) {\n    $0\n}"),
+        make("perl", "if", "if", "if (${1:condition}) {\n    $0\n}"),
+        make("perl", "open", "Read a file", "open(my $fh, '<', ${1:'file.txt'}) or die \"Can't open: $!\";\nwhile (my $line = <$fh>) {\n    chomp $line;\n    $0\n}\nclose($fh);"),
+        make("perl", "package", "Package", "package ${1:Name};\nuse strict;\nuse warnings;\n\nsub new {\n    my ($class, %args) = @_;\n    return bless { %args }, $class;\n}\n$0\n1;"),
     ]
 
     static let fsharp = [

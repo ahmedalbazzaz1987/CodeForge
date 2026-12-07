@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.14.12
+
+- Perl: syntax colors (variables such as `$name`, `@list`, `%hash` and `$#list`), Start (⌘R) runs `perl`, Perl errors
+  and `die` messages go to the Error List at their line, and Run All Tests runs the `t/` folder with `prove`, listing
+  failed tests. Subs and packages appear in Class View and the Navigation Bar, the Toolbox and Insert Snippet have Perl
+  snippets, and IntelliSense comes from Perl Navigator, which Kryndev can install. Files: .pl, .pm, .t, .cgi and
+  scripts starting with `#!/usr/bin/perl`.
+
 ## 0.14.11
 
 - Open recent on the Start Page shows what happened: the project you pick is marked "(open)", with a line pointing to the
