@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.14.15
+
+- Debugging Perl (F5): breakpoints, Step Over, Step Into, Step Out, Continue and Pause, the call stack, local variables
+  (arrays, hashes and objects open to show what's in them) and evaluating expressions. It runs the script under
+  `perl -d` with Kryndev's own debugger, which uses only modules that come with Perl: nothing to install. Steps stay in
+  the project's files, not Perl's own modules; the program's output appears as it's printed, and what you type in the
+  Output pane goes to the program.
+- Opening a project brings back the tabs it had when you last worked on it, with the same one selected, as Visual Studio
+  does. The first time, it opens the project's main file (Program.cs, main.py, index.html, a Swift package's
+  main.swift…). Clicking the project marked "(open)" on the Start Page brings its tabs back too, if you had closed them.
+
 ## 0.14.14
 
 - CodeLens no longer says "0 references" above every Perl sub: Perl Navigator can't find references, so Kryndev doesn't ask

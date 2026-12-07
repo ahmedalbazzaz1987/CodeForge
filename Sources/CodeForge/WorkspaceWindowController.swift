@@ -450,6 +450,10 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSS
         }
         console.onInput = { [weak self] line in
             guard let self else { return }
+            if let debugSession, debugSession.state != .ended, debugSession.configuration.forwardsInput {
+                console.append(line + "\n", .input)
+                return debugSession.sendInput(line)
+            }
             guard runner.isRunning else {
                 runStatus.stringValue = "No program is running to receive input"
                 return NSSound.beep()
@@ -634,7 +638,9 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSS
         }
     }
 
-    func setWorkspace(_ url: URL?) {
+    /// `restoringFiles`: open the project's tabs from last time (or its main file), as Visual Studio does. Not when the caller
+    /// opens files itself (Kryndev's own session at launch, a new project's template).
+    func setWorkspace(_ url: URL?, restoringFiles: Bool = true) {
         // Like closing a solution in Visual Studio: the old project's tabs, errors and output go with it.
         // Also when no folder was open: files opened on their own don't carry over into a project.
         if workspaceURL?.standardizedFileURL != url?.standardizedFileURL {
@@ -651,9 +657,39 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSS
             if explorerPane.isHidden { toggleExplorer(nil) }
         }
         startPage.openFolder = url
+        if let url, restoringFiles, documents.isEmpty { reopenFiles(of: url) }
         if current == nil { startPage.reload() }
         refreshChrome()
         saveSession()
+    }
+
+    /// The tabs a project had when it was last open, if their files are still there; the first time, its main file.
+    private func reopenFiles(of folder: URL) {
+        let entry = (defaults.dictionary(forKey: "projectFiles") ?? [:])[folder.standardizedFileURL.path] as? [String: Any]
+        let files = (entry?["files"] as? [String] ?? []).filter { FileManager.default.fileExists(atPath: $0) }
+        if files.isEmpty {
+            if let main = ProjectSession.mainFile(in: folder) { open(main) }
+            return
+        }
+        files.forEach { open(URL(fileURLWithPath: $0)) }
+        if let selected = entry?["selected"] as? String,
+           let index = documents.firstIndex(where: { $0.url?.standardizedFileURL.path == URL(fileURLWithPath: selected).standardizedFileURL.path }) {
+            select(index)
+        }
+    }
+
+    /// Keeps the open project's tabs for the next time it's opened (the 40 projects used most recently).
+    private func rememberProjectFiles() {
+        guard let workspaceURL else { return }
+        let files = documents.compactMap { $0.url?.path }
+        guard !files.isEmpty else { return }   // closing every tab isn't a choice to remember: the project would open empty
+        var all = defaults.dictionary(forKey: "projectFiles") ?? [:]
+        all[workspaceURL.standardizedFileURL.path] = ["files": files, "selected": current?.url?.path ?? "", "time": Date().timeIntervalSince1970]
+        if all.count > 40 {
+            let oldest = all.sorted { (($0.value as? [String: Any])?["time"] as? Double ?? 0) < (($1.value as? [String: Any])?["time"] as? Double ?? 0) }
+            oldest.prefix(all.count - 40).forEach { all.removeValue(forKey: $0.key) }
+        }
+        defaults.set(all, forKey: "projectFiles")
     }
 
     /// Closes every tab, as closing a solution in Visual Studio does (asking about unsaved ones first), and clears what
@@ -664,6 +700,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSS
             if let index = documents.firstIndex(where: { $0 === document }) { select(index) }
             guard confirmDiscard(document) else { return false }
         }
+        rememberProjectFiles()
         debugSession?.stop()
         runner.stop()
         for document in documents { document.session = nil }
@@ -1068,6 +1105,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSS
     // MARK: Session
 
     func saveSession() {
+        rememberProjectFiles()
         defaults.set(workspaceURL?.path, forKey: "workspace")
         defaults.set(documents.compactMap { $0.url?.path }, forKey: "openFiles")
         defaults.set(current?.url?.path, forKey: "selectedFile")
@@ -1084,7 +1122,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSS
         let files = defaults.stringArray(forKey: "openFiles") ?? []
         let selected = defaults.string(forKey: "selectedFile")
         if let path = defaults.string(forKey: "workspace"), FileManager.default.fileExists(atPath: path) {
-            setWorkspace(URL(fileURLWithPath: path))
+            setWorkspace(URL(fileURLWithPath: path), restoringFiles: false)   // its tabs are opened just below
         }
         for path in files where FileManager.default.fileExists(atPath: path) {
             open(URL(fileURLWithPath: path))
@@ -1365,7 +1403,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSS
                     return Prompt.show("“\(name)” already exists", message: "Choose a different name or location.")
                 }
                 afterBuild = { [weak self] in
-                    self?.setWorkspace(folder)
+                    self?.setWorkspace(folder, restoringFiles: false)
                     self?.open(folder.appendingPathComponent(ProjectTemplates.mainFile(of: template, named: name)))
                 }
                 runningLanguage = Languages.language(id: "csharp")
@@ -1376,7 +1414,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSS
             do {
                 let folder = try ProjectTemplates.create(template, named: name, in: location)
                 if let command = template.runCommand { defaults.set(command, forKey: "runCommand:" + folder.path) }
-                setWorkspace(folder)
+                setWorkspace(folder, restoringFiles: false)
                 open(folder.appendingPathComponent(ProjectTemplates.mainFile(of: template, named: name)))
             } catch {
                 Prompt.show("Couldn't create the project", message: error.localizedDescription)
@@ -1609,6 +1647,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSS
         if let debugSession, debugSession.state == .paused { return debugSession.resume() }
         guard debugSession == nil, !isRunning else { return }
         if current?.language.id == "python" { return startPythonDebugging() }
+        if current?.language.id == "perl" { return startPerlDebugging() }
         if sayLibraryCantStart() { return }
         if let workspaceURL, BuildSystem.isMauiProject(in: workspaceURL) {
             return Prompt.show("Debugging isn't available for .NET MAUI apps yet",
@@ -1617,9 +1656,9 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSS
         if isDotNetProject, projectRunPlan != nil || ["csharp", "vb", "fsharp", "razor"].contains(current?.language.id ?? "") {
             return startDotNetDebugging()
         }
-        if let language = current?.language.id, ["javascript", "typescript", "ruby", "perl", "php", "shell", "java", "kotlin", "lua"].contains(language), buildPlan()?.program == nil {
+        if let language = current?.language.id, ["javascript", "typescript", "ruby", "php", "shell", "java", "kotlin", "lua"].contains(language), buildPlan()?.program == nil {
             return Prompt.show("Debugging isn't available for \(current!.language.name) yet",
-                               message: "Kryndev debugs Python, .NET (C#, VB.NET, F#) and compiled programs (C, C++, Objective-C, Swift, Rust and Go). Use Start (⌘R) to run this file.")
+                               message: "Kryndev debugs Python, Perl, .NET (C#, VB.NET, F#) and compiled programs (C, C++, Objective-C, Swift, Rust and Go). Use Start (⌘R) to run this file.")
         }
         build { [weak self] in self?.launchDebugger() }
     }
@@ -1645,6 +1684,18 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSS
         afterBuild = launch
         start(command, in: FileManager.default.homeDirectoryForCurrentUser)
         runStatus.stringValue = "Installing debugpy…"
+    }
+
+    /// Perl runs under `perl -d` with Kryndev's own debugger module: nothing to install.
+    private func startPerlDebugging() {
+        guard let document = current else { return }
+        guard document.url != nil || saveAs(document), let file = document.url else { return }
+        saveAllDocuments(nil)
+        let folder = workspaceURL.flatMap { file.path.hasPrefix($0.path + "/") ? $0 : nil } ?? file.deletingLastPathComponent()
+        guard let configuration = DebugConfiguration.perl(file: file, folder: folder) else {
+            return Prompt.show("Perl wasn't found", message: "Kryndev debugs Perl with perl itself. Install it (for example: brew install perl), then try again.")
+        }
+        startSession(configuration, title: file.lastPathComponent)
     }
 
     /// C#, VB.NET and F# projects: build (Debug), then run the program under netcoredbg, installed the first time with the user's OK.

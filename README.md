@@ -45,7 +45,7 @@ Releases.
   the selected item (keywords and CSS properties included); snippets have fields to Tab through; `sb` finds
   StringBuilder; and common errors are explained in plain words.
 - **Build and debug.** Build (⇧⌘B) understands Swift packages, Cargo, Go, CMake, Xcode projects, Make and npm.
-  Debug C#, VB.NET and F# (netcoredbg), Python (debugpy) and C, C++, Objective-C, Swift and Rust (LLDB), and Go (Delve when it's installed, with variables; otherwise LLDB, which stops and steps but can't show them): breakpoints (F9), stepping
+  Debug C#, VB.NET and F# (netcoredbg), Python (debugpy), Perl (perl itself) and C, C++, Objective-C, Swift and Rust (LLDB), and Go (Delve when it's installed, with variables; otherwise LLDB, which stops and steps but can't show them): breakpoints (F9), stepping
   (F10 / F11 / ⇧F11), Locals, Call Stack and an expression evaluator.
 - **Git built in.** A Git Changes panel to stage, commit, switch branches, pull and push, diffs and history, and the
   branch in the status bar. **CodeLens** shows reference counts and who last changed each function.
@@ -142,7 +142,8 @@ Press **F5**. For .NET projects (C#, VB.NET, F#, ASP.NET Core), Kryndev builds t
 program under [netcoredbg](https://github.com/Samsung/netcoredbg), Samsung's open-source .NET debugger; the first time,
 it offers to download it (about 15 MB) into its own folder. (Microsoft's own .NET debugger is licensed only for
 Microsoft's products.) For Python files, Kryndev runs the script under [debugpy](https://github.com/microsoft/debugpy); the
-first time, it offers to install debugpy into its own folder (it needs `python3`). For compiled languages, it builds the
+first time, it offers to install debugpy into its own folder (it needs `python3`). Perl scripts run under `perl -d` with
+Kryndev's own debugger, which uses only modules that come with Perl, so there's nothing to install. For compiled languages, it builds the
 project (or the current file) with debug information and starts it under LLDB, using `lldb-dap` from Xcode. When it stops at a breakpoint, the **Debug** tab shows local variables and the call stack,
 and you can evaluate expressions.
 

@@ -7,6 +7,8 @@ final class DebugAdapter {
     var onExit: (() -> Void)?
     private let process = Process()
     private var stdin: FileHandle?
+    /// The process's own input. For Perl the adapter is the program, so what's typed in the Output pane goes here.
+    private var processInput: FileHandle?
     private var buffer = LSPMessageBuffer()   // DAP uses the same Content-Length framing as LSP
     private var sequence = 1
     private var pending: [Int: ([String: Any]) -> Void] = [:]
@@ -31,11 +33,13 @@ final class DebugAdapter {
     private var printed = ""
 
     /// `socket`: the adapter talks over TCP and prints its address first (Delve's "DAP server listening at: host:port").
-    func start(_ executable: URL, arguments: [String] = [], environment: [String: String]? = nil, socket: Bool = false) -> Bool {
+    func start(_ executable: URL, arguments: [String] = [], environment: [String: String]? = nil, socket: Bool = false,
+               directory: URL? = nil) -> Bool {
         let input = Pipe(), output = Pipe()
         process.executableURL = executable
         process.arguments = arguments
         if let environment { process.environment = environment }
+        if let directory { process.currentDirectoryURL = directory }
         process.standardInput = input
         process.standardOutput = output
         process.standardError = socket ? output : FileHandle.nullDevice
@@ -46,6 +50,7 @@ final class DebugAdapter {
         }
         process.terminationHandler = { [weak self] _ in DispatchQueue.main.async { self?.onExit?() } }
         guard (try? process.run()) != nil else { return false }
+        processInput = input.fileHandleForWriting
         if socket {
             stdin = nil
         } else {
@@ -104,6 +109,10 @@ final class DebugAdapter {
         if process.isRunning { process.terminate() }
     }
 
+    func sendInput(_ line: String) {
+        try? processInput?.write(contentsOf: Data((line + "\n").utf8))
+    }
+
     private func write(_ message: [String: Any]) {
         guard connected else { return queued.append(message) }
         guard let data = try? JSONSerialization.data(withJSONObject: message) else { return }
@@ -140,6 +149,10 @@ struct DebugConfiguration {
     var needsDeveloperAccess = false
     /// Delve speaks the protocol over TCP rather than stdin and stdout.
     var usesSocket = false
+    /// The adapter is the program itself (Perl), so it takes what's typed in the Output pane as the program's input.
+    var forwardsInput = false
+    /// Where the adapter starts. Perl's adapter is the program itself, which looks for `use lib 'lib'` from there.
+    var directory: URL?
 
     /// Compiled programs (C, C++, Objective-C, Swift, Rust, Go) with Xcode's lldb-dap.
     static func lldb(program: URL, folder: URL) -> DebugConfiguration? {
@@ -178,6 +191,16 @@ struct DebugConfiguration {
                                   launch: ["type": "coreclr", "request": "launch", "program": dotnet.path, "args": [assembly.path],
                                            "cwd": folder.path, "env": env, "stopAtEntry": false, "justMyCode": true,
                                            "console": "internalConsole"])
+    }
+
+    /// Perl scripts under `perl -d` with Kryndev's own debugger module, which needs nothing installed (see `PerlDebugger`).
+    static func perl(file: URL, folder: URL) -> DebugConfiguration? {
+        guard let perl = PerlDebugging.perl,
+              let module = try? PerlDebugger.install(in: PerlDebugging.installDirectory) else { return nil }
+        let environment = LanguageServerManager.environment.merging(PerlDebugger.environment(module: module)) { $1 }
+        return DebugConfiguration(adapter: perl, adapterArguments: ["-d", file.path], environment: environment, adapterID: "perl",
+                                  launch: ["type": "perl", "request": "launch", "program": file.path, "cwd": folder.path, "stopOnEntry": false],
+                                  usesSocket: true, forwardsInput: true, directory: folder)
     }
 
     /// Python scripts with debugpy, installed into CodeForge's own folder.
@@ -232,6 +255,16 @@ enum DotNetDebugging {
     }
 }
 
+/// Finding perl, and where Kryndev keeps its Perl debugger module.
+enum PerlDebugging {
+    static let installDirectory = LanguageServerManager.installDirectory.deletingLastPathComponent().appendingPathComponent("perl-debugger")
+
+    static var perl: URL? {
+        ["/opt/homebrew/bin/perl", "/usr/local/bin/perl", "/usr/bin/perl"]
+            .first { FileManager.default.isExecutableFile(atPath: $0) }.map { URL(fileURLWithPath: $0) }
+    }
+}
+
 /// Finding Python and installing debugpy for Python debugging.
 enum PythonDebugging {
     static let installDirectory = LanguageServerManager.installDirectory.deletingLastPathComponent().appendingPathComponent("debugpy")
@@ -280,7 +313,7 @@ final class DebugSession {
 
     func start() -> Bool {
         guard adapter.start(configuration.adapter, arguments: configuration.adapterArguments, environment: configuration.environment,
-                            socket: configuration.usesSocket) else { return false }
+                            socket: configuration.usesSocket, directory: configuration.directory) else { return false }
         adapter.onEvent = { [weak self] event, body in self?.handle(event, body) }
         adapter.onExit = { [weak self] in self?.state = .ended }
         adapter.request("initialize", [
@@ -412,6 +445,7 @@ final class DebugSession {
     func stepInto() { command("stepIn") }
     func stepOut() { command("stepOut") }
     func pause() { adapter.request("pause", ["threadId": threadId]) }
+    func sendInput(_ line: String) { adapter.sendInput(line) }
 
     private func command(_ name: String) {
         guard state == .paused else { return }

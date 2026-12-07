@@ -204,6 +204,9 @@ enum DevSnapshot {
             let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
             view.cacheDisplay(in: view.bounds, to: rep)
             try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+            // As quitting does (applicationWillTerminate): the session and the project's tabs, saved before exit(0).
+            controller.saveSession()
+            UserDefaults.standard.synchronize()
             exit(0)
         }
     }
