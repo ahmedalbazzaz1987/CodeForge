@@ -1693,6 +1693,9 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSS
         saveAllDocuments(nil)
         let folder = workspaceURL.flatMap { file.path.hasPrefix($0.path + "/") ? $0 : nil } ?? file.deletingLastPathComponent()
         guard let configuration = DebugConfiguration.perl(file: file, folder: folder) else {
+            if let setting = PerlDebugging.setting, !setting.trimmingCharacters(in: .whitespaces).isEmpty {
+                return Prompt.show("Perl wasn't found", message: "There's no perl at \(setting), the path set in Tools ▸ Options. Change it there, or clear it to use the perl your shell finds.")
+            }
             return Prompt.show("Perl wasn't found", message: "Kryndev debugs Perl with perl itself. Install it (for example: brew install perl), then try again.")
         }
         startSession(configuration, title: file.lastPathComponent)

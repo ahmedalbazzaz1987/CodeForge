@@ -259,9 +259,30 @@ enum DotNetDebugging {
 enum PerlDebugging {
     static let installDirectory = LanguageServerManager.installDirectory.deletingLastPathComponent().appendingPathComponent("perl-debugger")
 
+    /// The perl set in Tools ▸ Options (empty: the one your shell finds).
+    static var setting: String? { UserDefaults.standard.string(forKey: "perlPath") }
+
+    /// The perl set in Options, else the one the shell finds (perlbrew, plenv, PATH), else Homebrew's or the system's.
     static var perl: URL? {
-        ["/opt/homebrew/bin/perl", "/usr/local/bin/perl", "/usr/bin/perl"]
-            .first { FileManager.default.isExecutableFile(atPath: $0) }.map { URL(fileURLWithPath: $0) }
+        PerlLocation.choose(setting: setting, shell: shellPerl(), standard: ["/opt/homebrew/bin/perl", "/usr/local/bin/perl", "/usr/bin/perl"],
+                            isExecutable: FileManager.default.isExecutableFile(atPath:)).map { URL(fileURLWithPath: $0) }
+    }
+
+    /// `command -v perl` in an interactive login zsh, which reads .zprofile and .zshrc, where perlbrew and plenv set
+    /// themselves up. Given up after a few seconds, so a slow startup file can't hold up debugging.
+    private static func shellPerl() -> String? {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/zsh")
+        process.arguments = ["-lic", "command -v perl"]
+        let output = Pipe()
+        process.standardOutput = output
+        process.standardError = FileHandle.nullDevice
+        process.standardInput = FileHandle.nullDevice
+        guard (try? process.run()) != nil else { return nil }
+        let deadline = Date().addingTimeInterval(4)
+        while process.isRunning && Date() < deadline { Thread.sleep(forTimeInterval: 0.05) }
+        if process.isRunning { process.terminate(); return nil }
+        return PerlLocation.path(fromShellOutput: String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self))
     }
 }
 

@@ -134,6 +134,7 @@ final class OptionsWindow: NSObject {
     private let explorerSide = NSPopUpButton()
     private let autoUpdate = NSButton(checkboxWithTitle: "Check for updates automatically", target: nil, action: nil)
     private let restoreSession = NSButton(checkboxWithTitle: "Reopen the last folder and files at launch", target: nil, action: nil)
+    private let perlPath = NSTextField()
 
     private let defaults = UserDefaults.standard
 
@@ -144,14 +145,17 @@ final class OptionsWindow: NSObject {
     }
 
     private func makeWindow() -> NSWindow {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 330), styleMask: [.titled, .closable], backing: .buffered, defer: true)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 400), styleMask: [.titled, .closable], backing: .buffered, defer: true)
         window.title = "Options"
         window.isReleasedWhenClosed = false
         appearance.addItems(withTitles: ["Use System Setting (Modern Light or Dark)"] + ColorThemes.all.map(\.name))
         explorerSide.addItems(withTitles: ["Right (like Visual Studio)", "Left"])
         fontSize.minValue = 9
         fontSize.maxValue = 32
-        for control in [appearance, explorerSide] as [NSControl] + [fontSize, codeLens, autoUpdate, restoreSession] {
+        perlPath.placeholderString = "The perl your shell finds (perlbrew, plenv, PATH)"
+        perlPath.widthAnchor.constraint(equalToConstant: 320).isActive = true
+        perlPath.cell?.sendsActionOnEndEditing = true
+        for control in [appearance, explorerSide] as [NSControl] + [fontSize, codeLens, autoUpdate, restoreSession, perlPath] {
             control.target = self
             control.action = #selector(changed)
         }
@@ -169,10 +173,13 @@ final class OptionsWindow: NSObject {
             [section("Text Editor"), NSGridCell.emptyContentView],
             [NSTextField(labelWithString: "Font size:"), NSStackView(views: [fontLabel, fontSize])],
             [NSGridCell.emptyContentView, codeLens],
+            [section("Debugging"), NSGridCell.emptyContentView],
+            [NSTextField(labelWithString: "Perl:"), perlPath],
         ])
         grid.column(at: 0).xPlacement = .trailing
         grid.rowSpacing = 10
         grid.row(at: 5).topPadding = 12
+        grid.row(at: 8).topPadding = 12
         grid.translatesAutoresizingMaskIntoConstraints = false
         let content = NSView()
         content.addSubview(grid)
@@ -195,6 +202,7 @@ final class OptionsWindow: NSObject {
         codeLens.state = (defaults.object(forKey: "showCodeLens") as? Bool ?? true) ? .on : .off
         autoUpdate.state = (defaults.object(forKey: "autoCheckUpdates") as? Bool ?? true) ? .on : .off
         restoreSession.state = (defaults.object(forKey: "restoreSession") as? Bool ?? true) ? .on : .off
+        perlPath.stringValue = defaults.string(forKey: "perlPath") ?? ""
     }
 
     @objc private func changed() {
@@ -205,6 +213,7 @@ final class OptionsWindow: NSObject {
         defaults.set(codeLens.state == .on, forKey: "showCodeLens")
         defaults.set(autoUpdate.state == .on, forKey: "autoCheckUpdates")
         defaults.set(restoreSession.state == .on, forKey: "restoreSession")
+        defaults.set(perlPath.stringValue.trimmingCharacters(in: .whitespaces), forKey: "perlPath")
         Self.applyAppearance()
         onChange?()
     }

@@ -32,9 +32,9 @@ cp "$BIN" "$APP/Contents/MacOS/CodeForge"
 strip -x "$APP/Contents/MacOS/CodeForge"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 
-ICONSET="$(mktemp -d)/AppIcon.iconset"
-swift scripts/make-icon.swift "$ICONSET" >/dev/null
-iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
+# The icon and the Start Page's lockup are the Kinetic K brand kit's own files (branding/), copied as supplied.
+cp branding/Kryndev.icns "$APP/Contents/Resources/Kryndev.icns"
+cp branding/kryndev-horizontal-dark.png branding/kryndev-horizontal-light.png "$APP/Contents/Resources/"
 # Finder, Launchpad and Spotlight show this name even for copies still installed as CodeForge.app.
 mkdir -p "$APP/Contents/Resources/en.lproj"
 printf '"CFBundleDisplayName" = "Kryndev";\n"CFBundleName" = "Kryndev";\n' > "$APP/Contents/Resources/en.lproj/InfoPlist.strings"
@@ -49,7 +49,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>LSHasLocalizedDisplayName</key><true/>
   <key>CFBundleIdentifier</key><string>io.github.ahmedalbazzaz1987.codeforge</string>
   <key>CFBundleExecutable</key><string>CodeForge</string>
-  <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>CFBundleIconFile</key><string>Kryndev</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>${VERSION}</string>
   <key>CFBundleVersion</key><string>${BUILD}</string>

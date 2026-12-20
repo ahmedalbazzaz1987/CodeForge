@@ -46,16 +46,44 @@ our $ready;                 # set once this file has finished loading: perl call
 our $inside = 0;            # running debugger code: statements of other packages it uses aren't the program's
 my %breakpoints;            # absolute path => { line => 1 }
 my %absolute;               # file name as perl knows it => absolute path
+my %key;                    # file name as perl knows it => how breakpoints are looked up
 my ($mode, $mode_depth) = ('continue', 0);   # continue | in | over | out
 my $statements = 0;
 my (@frames, %references, $next_reference);
 my $exited = 0;
-my $home = Cwd::getcwd();   # the program's folder: stepping stays in its files (Just My Code)
+my $cygwin = defined &Cygwin::win_to_posix_path;   # Git for Windows' perl: /c/Users/… paths
 
 sub absolute {
     my ($file) = @_;
-    return $absolute{$file} //= ($file =~ /^\(eval|^-e$/ ? $file : (Cwd::abs_path($file) // $file));
+    return $absolute{$file} //= do {
+        my $path = $file;
+        utf8::encode($path) if utf8::is_utf8($path);   # file names are bytes; the protocol's JSON gives characters
+        $path = Cygwin::win_to_posix_path($path) if $cygwin && $path =~ /^[A-Za-z]:[\\\/]/;
+        $path =~ /^\(eval|^-e$/ ? $path : (Cwd::abs_path($path) // $path);
+    };
 }
+
+# The same file whichever way it's written: on Windows Kryndev sends C:\…, perl says C:/… (or /c/… under Git's perl),
+# in any case.
+sub key {
+    my ($file) = @_;
+    return $key{$file} //= do {
+        my $path = absolute($file);
+        if ($^O eq 'MSWin32' || $cygwin) { $path = Cygwin::posix_to_win_path($path) if $cygwin && $path =~ m{^/}; $path =~ tr{\\}{/}; $path = lc $path }
+        $path;
+    };
+}
+
+# A path as Kryndev reads it: C:\… on Windows, and characters for the JSON.
+sub client_path {
+    my $path = absolute($_[0]);
+    if ($cygwin && $path =~ m{^/}) { $path = Cygwin::posix_to_win_path($path) }
+    $path =~ tr{/}{\\} if $^O eq 'MSWin32' || $cygwin;
+    utf8::decode($path);
+    return $path;
+}
+
+my $home = key(Cwd::getcwd());   # the program's folder: stepping stays in its files (Just My Code)
 
 # ---- Protocol ----
 
@@ -238,7 +266,7 @@ sub handle {
     } elsif ($command eq 'launch' || $command eq 'attach') {
         respond($request);
     } elsif ($command eq 'setBreakpoints') {
-        my $path = absolute($arguments->{source}{path} // '');
+        my $path = key($arguments->{source}{path} // '');
         my @lines = map { $_->{line} } @{ $arguments->{breakpoints} // [] };
         $breakpoints{$path} = { map { $_ => 1 } @lines };
         respond($request, { breakpoints => [ map { { verified => JSON::PP::true, line => $_ } } @lines ] });
@@ -253,7 +281,7 @@ sub handle {
     } elsif ($command eq 'stackTrace') {
         my $id = 0;
         respond($request, { stackFrames => [ map { { id => $id++, name => $_->{name}, line => $_->{line}, column => 1,
-                                                     source => { path => absolute($_->{file}), name => (split m{/}, $_->{file})[-1] } } } @frames ],
+                                                     source => { path => client_path($_->{file}), name => (split m{[/\\]}, client_path($_->{file}))[-1] } } } @frames ],
                             totalFrames => scalar @frames });
     } elsif ($command eq 'scopes') {
         my $frame = $arguments->{frameId} // 0;
@@ -309,7 +337,7 @@ sub DB {
         $started = 1;
         unless ($client) { $exited = 1; return }
     }
-    my $at_breakpoint = %breakpoints && $breakpoints{ absolute($file) } && $breakpoints{ absolute($file) }{$line};
+    my $at_breakpoint = %breakpoints && $breakpoints{ key($file) } && $breakpoints{ key($file) }{$line};
     if (!$at_breakpoint && $mode eq 'continue') {
         # Now and then, see whether Pause was pressed.
         if (++$statements % 200 == 0 && $client && IO::Select->new($client)->can_read(0)) {
@@ -320,7 +348,7 @@ sub DB {
         return;
     }
     # Steps don't stop in Perl's own modules (strict.pm, Carp…), only in the program's files.
-    return if !$at_breakpoint && index(absolute($file), "$home/") != 0;
+    return if !$at_breakpoint && index(key($file), "$home/") != 0;
     collect_frames();
     my $depth = @frames;
     my $stop = $at_breakpoint ? 'breakpoint'

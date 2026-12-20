@@ -143,7 +143,8 @@ program under [netcoredbg](https://github.com/Samsung/netcoredbg), Samsung's ope
 it offers to download it (about 15 MB) into its own folder. (Microsoft's own .NET debugger is licensed only for
 Microsoft's products.) For Python files, Kryndev runs the script under [debugpy](https://github.com/microsoft/debugpy); the
 first time, it offers to install debugpy into its own folder (it needs `python3`). Perl scripts run under `perl -d` with
-Kryndev's own debugger, which uses only modules that come with Perl, so there's nothing to install. For compiled languages, it builds the
+Kryndev's own debugger, which uses only modules that come with Perl, so there's nothing to install. It uses the perl your shell
+finds, so it follows `perlbrew switch` and plenv; to pin one, set its path in Tools ▸ Options ▸ Debugging. For compiled languages, it builds the
 project (or the current file) with debug information and starts it under LLDB, using `lldb-dap` from Xcode. When it stops at a breakpoint, the **Debug** tab shows local variables and the call stack,
 and you can evaluate expressions.
 
@@ -220,7 +221,8 @@ Sources/CodeForgeKit/   Languages, tokenizer, error parsing, templates, build de
                         refactoring, find in files, snippets, themes, databases (no UI; unit-tested)
 Sources/CodeForge/      The AppKit app: window, editor, IntelliSense, debugger, Git panel, explorer, bottom panel, updater
 Tests/                  Unit tests for CodeForgeKit
-scripts/                build-app.sh, release.sh, make-icon.swift
+scripts/                build-app.sh, release.sh
+branding/               The Kinetic K brand kit's app icon and Start Page lockup, as supplied (see its README)
 ```
 
 Adding a language means adding one `Language(...)` entry in `Sources/CodeForgeKit/Languages.swift`, with its file

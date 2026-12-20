@@ -86,3 +86,21 @@ final class PerlDebuggerTests: XCTestCase {
         XCTAssertTrue(output.contains("output done"), output)
     }
 }
+
+final class PerlLocationTests: XCTestCase {
+    func testOptionsThenShellThenStandardInstall() {
+        let present: Set<String> = ["/Users/me/perl5/perlbrew/perls/perl-5.38.2/bin/perl", "/opt/homebrew/bin/perl", "/usr/bin/perl"]
+        let exists = { present.contains($0) }
+        let standard = ["/opt/homebrew/bin/perl", "/usr/local/bin/perl", "/usr/bin/perl"]
+        let brewed = "/Users/me/perl5/perlbrew/perls/perl-5.38.2/bin/perl"
+        // The active perlbrew perl, as the shell finds it, comes before Homebrew's.
+        XCTAssertEqual(PerlLocation.choose(setting: nil, shell: brewed, standard: standard, isExecutable: exists), brewed)
+        XCTAssertEqual(PerlLocation.choose(setting: "  ", shell: nil, standard: standard, isExecutable: exists), "/opt/homebrew/bin/perl")
+        // A perl set in Options wins, and one that isn't there isn't swapped for another.
+        XCTAssertEqual(PerlLocation.choose(setting: "/usr/bin/perl", shell: brewed, standard: standard, isExecutable: exists), "/usr/bin/perl")
+        XCTAssertNil(PerlLocation.choose(setting: "/nowhere/perl", shell: brewed, standard: standard, isExecutable: exists))
+        XCTAssertEqual(PerlLocation.choose(setting: "~/x", shell: nil, standard: [], isExecutable: { $0 == NSHomeDirectory() + "/x" }), NSHomeDirectory() + "/x")
+        XCTAssertEqual(PerlLocation.path(fromShellOutput: "Welcome!\n/Users/me/perl5/perlbrew/perls/perl-5.38.2/bin/perl\n"), brewed)
+        XCTAssertNil(PerlLocation.path(fromShellOutput: "perl not found\n"))
+    }
+}

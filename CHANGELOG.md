@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.14.16
+
+- **The new Kryndev identity, Kinetic K.** The app icon (Finder, the Dock, ⌘-Tab, About) and the Start Page's logo
+  come from the Kryndev Brand Kit v1.0, used exactly as supplied: the Start Page shows the kit's mark and wordmark in
+  their version for a dark or a light theme. The icon file is the kit's own (`branding/Kryndev.icns`); the app's ID,
+  name and updates don't change.
+- **Perl debugging follows perlbrew and plenv.** F5 uses the perl your shell finds (after `perlbrew switch`, the one you
+  switched to), else Homebrew's, else the system's. To pin one, set its path in Tools ▸ Options ▸ Debugging ▸ Perl.
+- The Perl debugger is the same as the Windows version's (it also understands Windows paths).
+
 ## 0.14.15
 
 - Debugging Perl (F5): breakpoints, Step Over, Step Into, Step Out, Continue and Pause, the call stack, local variables
