@@ -228,6 +228,18 @@ public enum Languages {
             runCommand: "/bin/zsh {file}"
         ),
         Language(
+            // As in the Windows version; on a Mac it runs with PowerShell 7 (pwsh).
+            id: "powershell", name: "PowerShell", extensions: ["ps1", "psm1", "psd1"],
+            lineComments: ["#"], blockComment: ("<#", "#>"),
+            keywords: """
+                begin break catch class continue data define do dynamicparam else elseif end enum exit filter finally for foreach \
+                from function hidden if in param process return static switch throw trap try until using var while workflow
+                """,
+            caseInsensitiveKeywords: true, capitalizedTypes: false,
+            patterns: [(#"\$(?:\{[^}\n]*\}|[\w:?]+)"#, .attribute), (#"\b[A-Z][a-z]+-[A-Z]\w*"#, .function)],
+            runCommand: "pwsh -NoProfile -File {file}", installHint: "Install PowerShell with `brew install powershell`."
+        ),
+        Language(
             id: "lua", name: "Lua", extensions: ["lua"],
             lineComments: ["--"], blockComment: ("--[[", "]]"),
             keywords: "and break do else elseif end false for function goto if in local nil not or repeat return then true until while",

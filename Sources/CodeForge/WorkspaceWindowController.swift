@@ -100,6 +100,8 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSS
     private var untitledCount = 0
     private var isRunning = false
     private var runFolder: URL?
+    /// The file a run started from, for tools whose errors give a line but no file (sqlite3).
+    private var runFile: URL?
     private var pendingClone: URL?
     private var didPlaceDividers = false
     private var isKeepingEditorUsable = false
@@ -1252,6 +1254,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSS
             .appendingPathComponent(Bundle.main.bundleIdentifier ?? "CodeForge").appendingPathComponent("build")
         try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
         start(CommandTemplate.expand(template, file: file, outputDirectory: output), in: file.deletingLastPathComponent())
+        runFile = file
         console.focusInput()   // a program may ask for input, and Return shouldn't go to the editor
     }
 
@@ -1308,6 +1311,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSS
         console.append("$ \(command)\n", .info)
         runStatus.stringValue = "Running…"
         runFolder = folder
+        runFile = nil
         openedBrowserForRun = false
         isRunning = true
         runDiagnostics = []
@@ -1334,7 +1338,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSS
             console.append("A required tool wasn't found. \(hint)\n", .info)
         }
         isRunning = false
-        let diagnostics = DiagnosticParser.parse(console.text)
+        let diagnostics = DiagnosticParser.parse(console.text, file: runFile?.path)
         runDiagnostics = diagnostics
         refreshDiagnostics()
         let errorCount = diagnostics.filter { $0.severity == .error }.count

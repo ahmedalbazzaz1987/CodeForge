@@ -99,6 +99,21 @@ final class DotNetTests: XCTestCase {
         XCTAssertEqual(Languages.forFile(named: "App.vbproj").id, "html")
     }
 
+    /// PowerShell scripts, as in the Windows version (QA campaign parity check): colored and run with pwsh.
+    func testPowerShell() {
+        let language = Languages.forFile(named: "inventory.ps1")
+        XCTAssertEqual(language.id, "powershell")
+        XCTAssertEqual(language.runCommand, "pwsh -NoProfile -File {file}")
+        let source = "Function Get-Asset { param($Name) # find it\n  Write-Output $Name }"
+        let tokens = Tokenizer(language: language).tokens(in: source)
+        let ns = source as NSString
+        func kind(of text: String) -> TokenKind? { tokens.first { ns.substring(with: $0.range) == text }?.kind }
+        XCTAssertEqual(kind(of: "Function"), .keyword, "keywords ignore case")
+        XCTAssertEqual(kind(of: "$Name"), .attribute)
+        XCTAssertEqual(kind(of: "Write-Output"), .function)
+        XCTAssertEqual(kind(of: "# find it"), .comment)
+    }
+
     func testDotNetTemplateCommand() {
         let template = ProjectTemplates.dotnet.first { $0.id == "vb-console" }!
         XCTAssertEqual(ProjectTemplates.creationCommand(for: template, named: "My Tool"), "dotnet new console -lang VB -o 'My Tool' -n MyTool")

@@ -93,6 +93,70 @@ final class DiagnosticsAndTemplatesTests: XCTestCase {
         XCTAssertEqual(DiagnosticParser.parse(ts).first?.column, 7)
     }
 
+    /// Output copied from the QA campaign's L1 runs (PHP, Lua, sqlite3 and F# errors used to leave the Error List empty or cut short).
+    func testPhpLuaSqliteAndFSharpErrors() {
+        let php = """
+            PHP Parse error:  syntax error, unexpected token ";" in /qa/php/report.php on line 2
+
+            Parse error: syntax error, unexpected token ";" in /qa/php/report.php on line 2
+            PHP Warning:  Undefined variable $total in /qa/php/report.php on line 7
+            """
+        XCTAssertEqual(DiagnosticParser.parse(php), [
+            Diagnostic(severity: .error, message: "syntax error, unexpected token \";\"", file: "/qa/php/report.php", line: 2),
+            Diagnostic(severity: .warning, message: "Undefined variable $total", file: "/qa/php/report.php", line: 7),
+        ])
+        let sqlite = "Parse error near line 3: near \"SELEC\": syntax error\n  SELEC 1;\n  ^--- error here\n"
+        XCTAssertEqual(DiagnosticParser.parse(sqlite, file: "/qa/sql/report.sql"),
+                       [Diagnostic(severity: .error, message: "near \"SELEC\": syntax error", file: "/qa/sql/report.sql", line: 3)])
+        XCTAssertEqual(DiagnosticParser.parse(sqlite), [], "without the file that ran, there is nowhere to point")
+        let fsharp = """
+            /qa/fs/report.fsx(1,14): error FS0001: This expression was expected to have type
+                'int'    
+            but here has type
+                'string'    
+
+            [Finished with exit code 1 in 11.65s]
+            """
+        XCTAssertEqual(DiagnosticParser.parse(fsharp).map(\.message), ["This expression was expected to have type 'int' but here has type 'string'"])
+        let lua = "lua: .../Campaign/fixtures/lua/basic-error/report.lua:2: unexpected symbol near <eof>\nlua: report.lua:5: attempt to call a nil value (global 'prnt')\n"
+        XCTAssertEqual(DiagnosticParser.parse(lua, file: "/Users/me/Campaign/fixtures/lua/basic-error/report.lua"), [
+            Diagnostic(severity: .error, message: "unexpected symbol near <eof>", file: "/Users/me/Campaign/fixtures/lua/basic-error/report.lua", line: 2),
+            Diagnostic(severity: .error, message: "attempt to call a nil value (global 'prnt')", file: "report.lua", line: 5),
+        ])
+        let typescript = "index.ts(3,7): error TS2322: Type 'string' is not assignable to type 'number'.\nTotal: 5\n"
+        XCTAssertEqual(DiagnosticParser.parse(typescript).first?.message, "Type 'string' is not assignable to type 'number'.", "only F# messages go on")
+    }
+
+    /// PowerShell errors, as the Windows version reads them (QA campaign): PowerShell 7 on a Mac, and Windows PowerShell.
+    func testPowerShellErrors() {
+        let seven = """
+            ParserError: /qa/report.ps1:1
+            Line |
+               1 |  if ( {
+                 |        ~
+                 | Missing closing '}' in statement block or type definition.
+
+            Get-Item: /qa/report.ps1:3
+            Line |
+               3 |  Get-Item /nope
+                 |  ~~~~~~~~~~~~~~
+                 | Cannot find path '/nope' because it does not exist.
+            """
+        XCTAssertEqual(DiagnosticParser.parse(seven), [
+            Diagnostic(severity: .error, message: "Missing closing '}' in statement block or type definition.", file: "/qa/report.ps1", line: 1),
+            Diagnostic(severity: .error, message: "Cannot find path '/nope' because it does not exist.", file: "/qa/report.ps1", line: 3),
+        ])
+        let windows = """
+            At C:\\qa\\report.ps1:1 char:6
+            + if ( {
+            +      ~
+            Missing closing '}' in statement block or type definition.
+                + CategoryInfo          : ParserError: (:) [], ParentContainsErrorRecordException
+            """
+        XCTAssertEqual(DiagnosticParser.parse(windows),
+                       [Diagnostic(severity: .error, message: "Missing closing '}' in statement block or type definition.", file: "C:\\qa\\report.ps1", line: 1, column: 6)])
+    }
+
     func testTemplatesCreateFiles() throws {
         let parent = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: parent) }

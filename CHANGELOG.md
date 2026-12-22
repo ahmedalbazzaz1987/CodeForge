@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.14.17
+
+- **The same version number as the Windows version from now on** (0.14.17 on both), with the same features.
+- **PowerShell scripts**, as in the Windows version: colors, and ⌘R runs them with PowerShell 7 (`brew install powershell`).
+- The Error List reads **PHP, Lua, sqlite3 and PowerShell** errors (they used to leave it empty), and **F# messages
+  that go on over several lines** aren't cut after the first one. Lua shortens long paths to `.../report.lua`: the
+  Error List still opens the file. These came from the QA campaign, which runs every language and template.
+
 ## 0.14.16
 
 - **The new Kryndev identity, Kinetic K.** The app icon (Finder, the Dock, ⌘-Tab, About) and the Start Page's logo

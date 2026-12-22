@@ -37,7 +37,7 @@ Releases.
   Worker Service, .NET MAUI, Avalonia desktop apps with XAML, xUnit/MSTest/NUnit tests, console and class libraries),
   Build and Start with `dotnet`, MSBuild errors in the Error List, C# IntelliSense, VB.NET IntelliSense, and debugging.
 - **Many languages.** Syntax highlighting for Swift, Python, JavaScript, TypeScript, C, C++, Objective-C, Java, Kotlin,
-  C#, VB.NET, F#, Razor, Go, Rust, Ruby, Perl, PHP, Shell, Lua, SQL, HTML/XML, CSS, JSON, YAML, TOML, Markdown, Makefile and Dockerfile.
+  C#, VB.NET, F#, Razor, Go, Rust, Ruby, Perl, PHP, Shell, PowerShell, Lua, SQL, HTML/XML, CSS, JSON, YAML, TOML, Markdown, Makefile and Dockerfile.
 - **IntelliSense.** Completions, quick info on hover, Go to Definition (F12 / ⌘-click), Find All References (⇧F12),
   Rename (F2) and live error squiggles, powered by standard language servers. VB.NET, which has no language server, gets
   Kryndev's own IntelliSense: member lists from your project and common .NET classes, hover info and Go to Definition.
