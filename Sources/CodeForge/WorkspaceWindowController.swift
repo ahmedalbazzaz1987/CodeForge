@@ -102,6 +102,8 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSS
     private var runFolder: URL?
     /// The file a run started from, for tools whose errors give a line but no file (sqlite3).
     private var runFile: URL?
+    /// The template a New Project command is creating, to explain a failure (a missing workload).
+    private var creatingTemplate: ProjectTemplate?
     private var pendingClone: URL?
     private var didPlaceDividers = false
     private var isKeepingEditorUsable = false
@@ -1343,11 +1345,17 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSS
         refreshDiagnostics()
         let errorCount = diagnostics.filter { $0.severity == .error }.count
         if status != 0, errorCount > 0 { panel.show(.errors) }
+        let created = creatingTemplate
+        creatingTemplate = nil
         if status == 0 {
             // A run can succeed with problems listed (TypeScript still runs after a type error).
             runStatus.stringValue = "Finished in \(time)" + (errorCount > 0 ? " — \(errorCount) error\(errorCount == 1 ? "" : "s") in the Error List" : "")
         } else {
             runStatus.stringValue = errorCount > 0 ? "Failed — \(errorCount) error\(errorCount == 1 ? "" : "s")" : "Failed (exit code \(status))"
+        }
+        if status != 0, let created, let hint = ProjectTemplates.creationFailureHint(for: created, output: console.text) {
+            console.append(hint + "\n", .info)
+            runStatus.stringValue = "\(created.name) couldn't be created"
         }
         updateRunChrome()
         if let clone = pendingClone {
@@ -1413,6 +1421,7 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSS
                 runningLanguage = Languages.language(id: "csharp")
                 start(command, in: location)
                 runStatus.stringValue = "Creating \(template.name)…"
+                creatingTemplate = template
                 return
             }
             do {

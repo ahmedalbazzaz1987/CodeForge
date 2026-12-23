@@ -361,6 +361,17 @@ public enum ProjectTemplates {
         }
     }
 
+    /// What to do when creating a project failed for a known reason, said in plain words: dotnet only answers
+    /// "No templates or subcommands found matching: 'maui'" when the MAUI workload isn't installed.
+    public static func creationFailureHint(for template: ProjectTemplate, output: String) -> String? {
+        guard output.contains("No templates or subcommands found matching") else { return nil }
+        return template.id == "maui"
+            ? "The .NET MAUI templates come with the MAUI workload. Install it with `sudo dotnet workload install maui` "
+                + "(about 2 GB), then create the project again."
+            : "This .NET SDK doesn't have the \(template.name) template. Install the newest .NET SDK, or add the template "
+                + "with `dotnet new install <package>`, then create the project again."
+    }
+
     public static func mainFile(of template: ProjectTemplate, named name: String) -> String {
         template.mainFile.replacingOccurrences(of: "{{ident}}", with: identifier(for: name))
     }

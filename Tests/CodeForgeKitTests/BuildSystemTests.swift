@@ -114,6 +114,14 @@ final class DotNetTests: XCTestCase {
         XCTAssertEqual(kind(of: "# find it"), .comment)
     }
 
+    /// QA campaign (Windows): New Project ▸ .NET MAUI App failed with exit code 103 and no reason when the workload was missing.
+    func testExplainsAMissingMauiWorkload() {
+        let maui = ProjectTemplates.dotnet.first { $0.id == "maui" }!
+        let output = "No templates or subcommands found matching: 'maui'.\nDid you mean one of the following templates?\n"
+        XCTAssertTrue(ProjectTemplates.creationFailureHint(for: maui, output: output)?.contains("dotnet workload install maui") ?? false)
+        XCTAssertNil(ProjectTemplates.creationFailureHint(for: maui, output: "The template \"MAUI\" was created successfully."))
+    }
+
     func testDotNetTemplateCommand() {
         let template = ProjectTemplates.dotnet.first { $0.id == "vb-console" }!
         XCTAssertEqual(ProjectTemplates.creationCommand(for: template, named: "My Tool"), "dotnet new console -lang VB -o 'My Tool' -n MyTool")
