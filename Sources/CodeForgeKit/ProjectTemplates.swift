@@ -361,6 +361,46 @@ public enum ProjectTemplates {
         }
     }
 
+    /// A new project made for a newer .NET than the SDK installed here can't build ("NETSDK1045: The current .NET SDK
+    /// does not support targeting .NET 11.0"): Avalonia's templates from NuGet target the newest .NET. This sets such a
+    /// project to the installed SDK's version and returns the files it changed. Platform targets keep their suffix
+    /// (net11.0-maccatalyst → net10.0-maccatalyst).
+    @discardableResult
+    public static func matchInstalledSdk(in folder: URL, sdkMajor: Int) -> [URL] {
+        guard sdkMajor > 0, let walker = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil) else { return [] }
+        let element = try! NSRegularExpression(pattern: #"(<TargetFrameworks?>)([^<]*)(</TargetFrameworks?>)"#)
+        let framework = try! NSRegularExpression(pattern: #"^net(\d+)\.0(-[A-Za-z0-9.]+)?$"#)
+        var changed: [URL] = []
+        for case let file as URL in walker where ["csproj", "vbproj", "fsproj"].contains(file.pathExtension.lowercased())
+            && !file.pathComponents.contains("obj") {
+            guard let text = try? String(contentsOf: file, encoding: .utf8) else { continue }
+            let ns = text as NSString
+            var updated = text
+            for match in element.matches(in: text, range: NSRange(location: 0, length: ns.length)).reversed() {
+                // Each framework in <TargetFramework(s)>: too new ones become the installed SDK's; repeats go.
+                var frameworks: [String] = []
+                for item in ns.substring(with: match.range(at: 2)).split(separator: ";").map({ $0.trimmingCharacters(in: .whitespaces) }) {
+                    let itemNS = item as NSString
+                    var value = item
+                    if let m = framework.firstMatch(in: item, range: NSRange(location: 0, length: itemNS.length)),
+                       let version = Int(itemNS.substring(with: m.range(at: 1))), version > sdkMajor {
+                        value = "net\(sdkMajor).0" + (m.range(at: 2).location == NSNotFound ? "" : itemNS.substring(with: m.range(at: 2)))
+                    }
+                    if !frameworks.contains(value) { frameworks.append(value) }
+                }
+                let replacement = ns.substring(with: match.range(at: 1)) + frameworks.joined(separator: ";") + ns.substring(with: match.range(at: 3))
+                updated = (updated as NSString).replacingCharacters(in: match.range, with: replacement)
+            }
+            if updated != text, (try? updated.write(to: file, atomically: true, encoding: .utf8)) != nil { changed.append(file) }
+        }
+        return changed
+    }
+
+    /// "10.0.405" → 10, from `dotnet --version`.
+    public static func sdkMajor(_ version: String) -> Int {
+        Int(version.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: ".").first ?? "") ?? 0
+    }
+
     /// What to do when creating a project failed for a known reason, said in plain words: dotnet only answers
     /// "No templates or subcommands found matching: 'maui'" when the MAUI workload isn't installed.
     public static func creationFailureHint(for template: ProjectTemplate, output: String) -> String? {

@@ -1401,6 +1401,21 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSS
         }.show(in: window)
     }
 
+    /// The installed .NET SDK's version (`dotnet --version` in the login shell's PATH), or "" when dotnet doesn't answer.
+    private static func dotnetSdkVersion() -> String {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+        process.arguments = ["dotnet", "--version"]
+        process.environment = LanguageServerManager.environment
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = FileHandle.nullDevice
+        guard (try? process.run()) != nil else { return "" }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        return String(decoding: data, as: UTF8.self)
+    }
+
     private func createProject(_ template: ProjectTemplate, named name: String, in location: URL) {
             if let tool = ToolRequirement.tool(for: template), !ToolCheck.isAvailable(tool) {
                 let name = ToolRequirement.displayName(for: tool)
@@ -1415,6 +1430,11 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSS
                     return Prompt.show("“\(name)” already exists", message: "Choose a different name or location.")
                 }
                 afterBuild = { [weak self] in
+                    // A template from NuGet (Avalonia) can target a newer .NET than the SDK here: such a project couldn't build.
+                    let sdk = ProjectTemplates.sdkMajor(Self.dotnetSdkVersion())
+                    if !ProjectTemplates.matchInstalledSdk(in: folder, sdkMajor: sdk).isEmpty {
+                        self?.console.append("The template targets a newer .NET than the SDK installed here, so the project now targets .NET \(sdk).\n", .info)
+                    }
                     self?.setWorkspace(folder, restoringFiles: false)
                     self?.open(folder.appendingPathComponent(ProjectTemplates.mainFile(of: template, named: name)))
                 }

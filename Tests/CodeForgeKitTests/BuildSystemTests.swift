@@ -122,6 +122,20 @@ final class DotNetTests: XCTestCase {
         XCTAssertNil(ProjectTemplates.creationFailureHint(for: maui, output: "The template \"MAUI\" was created successfully."))
     }
 
+    /// QA campaign (Windows): Avalonia's templates made a .NET 11 project that the .NET 10 SDK couldn't build (NETSDK1045).
+    func testSetsANewProjectToTheInstalledSdk() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder.appendingPathComponent("Desktop"), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let app = folder.appendingPathComponent("App.csproj"), desktop = folder.appendingPathComponent("Desktop/Desktop.csproj")
+        try "<Project><PropertyGroup><TargetFramework>net11.0</TargetFramework></PropertyGroup></Project>".write(to: app, atomically: true, encoding: .utf8)
+        try "<TargetFrameworks>net11.0-maccatalyst;net10.0-maccatalyst;net8.0</TargetFrameworks>".write(to: desktop, atomically: true, encoding: .utf8)
+        XCTAssertEqual(ProjectTemplates.matchInstalledSdk(in: folder, sdkMajor: ProjectTemplates.sdkMajor("10.0.405\n")).count, 2)
+        XCTAssertTrue(try String(contentsOf: app, encoding: .utf8).contains("<TargetFramework>net10.0</TargetFramework>"))
+        XCTAssertEqual(try String(contentsOf: desktop, encoding: .utf8), "<TargetFrameworks>net10.0-maccatalyst;net8.0</TargetFrameworks>")
+        XCTAssertTrue(ProjectTemplates.matchInstalledSdk(in: folder, sdkMajor: 0).isEmpty)
+    }
+
     func testDotNetTemplateCommand() {
         let template = ProjectTemplates.dotnet.first { $0.id == "vb-console" }!
         XCTAssertEqual(ProjectTemplates.creationCommand(for: template, named: "My Tool"), "dotnet new console -lang VB -o 'My Tool' -n MyTool")
