@@ -1406,7 +1406,9 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSS
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
         process.arguments = ["dotnet", "--version"]
-        process.environment = LanguageServerManager.environment
+        var environment = LanguageServerManager.environment
+        environment["DOTNET_NOLOGO"] = "1"
+        process.environment = environment
         let pipe = Pipe()
         process.standardOutput = pipe
         process.standardError = FileHandle.nullDevice

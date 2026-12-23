@@ -396,9 +396,11 @@ public enum ProjectTemplates {
         return changed
     }
 
-    /// "10.0.405" → 10, from `dotnet --version`.
-    public static func sdkMajor(_ version: String) -> Int {
-        Int(version.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: ".").first ?? "") ?? 0
+    /// "10.0.405" → 10, from `dotnet --version`: its last line that is a version (the first run prints a welcome first).
+    public static func sdkMajor(_ output: String) -> Int {
+        let version = output.components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .last { ($0.first?.isNumber ?? false) && $0.contains(".") }
+        return version.flatMap { Int($0.split(separator: ".").first ?? "") } ?? 0
     }
 
     /// What to do when creating a project failed for a known reason, said in plain words: dotnet only answers

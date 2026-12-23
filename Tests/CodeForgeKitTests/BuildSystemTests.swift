@@ -134,6 +134,7 @@ final class DotNetTests: XCTestCase {
         XCTAssertTrue(try String(contentsOf: app, encoding: .utf8).contains("<TargetFramework>net10.0</TargetFramework>"))
         XCTAssertEqual(try String(contentsOf: desktop, encoding: .utf8), "<TargetFrameworks>net10.0-maccatalyst;net8.0</TargetFrameworks>")
         XCTAssertTrue(ProjectTemplates.matchInstalledSdk(in: folder, sdkMajor: 0).isEmpty)
+        XCTAssertEqual(ProjectTemplates.sdkMajor("\nWelcome to .NET 10.0!\n---------------------\nSDK Version: 10.0.405\n\n10.0.405\n"), 10)
     }
 
     func testDotNetTemplateCommand() {
