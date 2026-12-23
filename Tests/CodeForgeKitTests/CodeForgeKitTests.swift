@@ -157,6 +157,13 @@ final class DiagnosticsAndTemplatesTests: XCTestCase {
                        [Diagnostic(severity: .error, message: "Missing closing '}' in statement block or type definition.", file: "C:\\qa\\report.ps1", line: 1, column: 6)])
     }
 
+    /// bash's error format (a script run with bash, as the Windows version runs .sh files; zsh's `file:1:` is read already).
+    func testBashErrors() {
+        let output = "/qa/report.sh: line 1: syntax error near unexpected token `fi'\n/qa/report.sh: line 1: `fi'\n"
+        XCTAssertEqual(DiagnosticParser.parse(output),
+                       [Diagnostic(severity: .error, message: "syntax error near unexpected token `fi'", file: "/qa/report.sh", line: 1)])
+    }
+
     func testTemplatesCreateFiles() throws {
         let parent = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: parent) }

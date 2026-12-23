@@ -45,7 +45,7 @@ public struct Diagnostic: Equatable, Hashable, Sendable {
 /// (`message at file.pl line 3.`, and prove's `Failed test` followed by `at t/file.t line 3.`), PHP (`Parse error: … in
 /// file.php on line 2`), Lua (`lua: file.lua:2: message`, where a long path is cut to `.../end/of/path.lua`), sqlite3 (`Parse error near line 1: …`, which names no file: it is the file that was run) and F#
 /// messages that go on over the next lines, and PowerShell (PowerShell 7's `ParserError: file.ps1:3` followed by
-/// `| message`, Windows PowerShell's `At file.ps1:3 char:5`).
+/// `| message`, Windows PowerShell's `At file.ps1:3 char:5`), and bash (`script.sh: line 3: message`).
 public enum DiagnosticParser {
     private static func regex(_ pattern: String) -> NSRegularExpression {
         try! NSRegularExpression(pattern: pattern, options: [.anchorsMatchLines])
@@ -68,6 +68,7 @@ public enum DiagnosticParser {
     private static let powerShellAt = regex(#"^At (.+?\.ps[md]?1):(\d+) char:(\d+)\s*$"#)
     private static let powerShell7 = regex(#"^([A-Za-z][\w-]*): (.+?\.ps[md]?1):(\d+)\s*$"#)
     private static let powerShell7Line = regex(#"^\s*(?:Line |\d+ )?\|(.*)$"#)
+    private static let bash = regex(#"^(.+?\.(?:sh|bash|zsh|command)): line (\d+): (.+)$"#)
     private static let lua = regex(#"^lua[\d.]*: (.+?\.lua):(\d+): (.+)$"#)
     private static let sqlite = regex(#"^(?:Parse|Runtime) error near line (\d+): (.+)$"#)
 
@@ -145,6 +146,14 @@ public enum DiagnosticParser {
                     seen.insert(longer)
                     continue
                 }
+            }
+            if let match = bash.firstMatch(in: line, range: all) {
+                // bash repeats the line it couldn't read as "script.sh: line 1: `fi'": that's the code, not another problem.
+                let said = group(match, 3)!
+                if !(said.hasPrefix("`") && said.hasSuffix("'")) {
+                    add(Diagnostic(severity: .error, message: said, file: group(match, 1)!, line: Int(group(match, 2)!)!))
+                }
+                continue
             }
             if let match = php.firstMatch(in: line, range: all) {
                 let kind = group(match, 1)!
