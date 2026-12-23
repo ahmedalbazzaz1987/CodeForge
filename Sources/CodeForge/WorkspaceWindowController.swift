@@ -1414,7 +1414,9 @@ final class WorkspaceWindowController: NSWindowController, NSWindowDelegate, NSS
         process.standardError = FileHandle.nullDevice
         guard (try? process.run()) != nil else { return "" }
         let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
+        // Not waitUntilExit: it runs the main run loop meanwhile, so other events (a click on Run) would be handled in
+        // the middle of finishing this one. dotnet has closed its output by now, so this is a few milliseconds.
+        while process.isRunning { usleep(5_000) }
         return String(decoding: data, as: UTF8.self)
     }
 
