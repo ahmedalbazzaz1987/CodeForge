@@ -1,12 +1,17 @@
 # Changelog
 
-## 0.14.17
+## 0.14.18
 
-- **The same version number as the Windows version from now on** (0.14.17 on both), with the same features.
+- **The same version and features as the Windows version** (0.14.18 on both).
 - **PowerShell scripts**, as in the Windows version: colors, and ⌘R runs them with PowerShell 7 (`brew install powershell`).
-- The Error List reads **PHP, Lua, sqlite3 and PowerShell** errors (they used to leave it empty), and **F# messages
-  that go on over several lines** aren't cut after the first one. Lua shortens long paths to `.../report.lua`: the
-  Error List still opens the file. These came from the QA campaign, which runs every language and template.
+- The Error List reads **PHP, Lua, sqlite3, PowerShell and bash** errors (they used to leave it empty), and **F#
+  messages that go on over several lines** aren't cut after the first one. Lua shortens long paths to `.../report.lua`:
+  the Error List still opens the file.
+- **New Project ▸ Avalonia makes a project that builds**: Avalonia's templates from NuGet target the newest .NET
+  (.NET 11), which the .NET 10 SDK can't build ("NETSDK1045"). Kryndev sets a new project to the installed SDK's
+  version and says so in the Output window.
+- **New Project ▸ .NET MAUI App explains a missing workload** in plain words instead of only an exit code.
+- These came from the QA campaign, which runs every language and template on both versions.
 
 ## 0.14.16
 
